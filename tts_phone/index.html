@@ -1,0 +1,1770 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Türkmen TTS — запись (телефон)</title>
+<style>
+  :root{--bg:#0f1417;--card:#192126;--line:#2a363d;--tx:#e8eef1;--mut:#8da0aa;--ac:#2fd4a0;--bad:#ff6b6b;--warn:#ffc857}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:860px;margin:0 auto;padding:20px}
+  h1{font-size:20px;margin:0 0 4px}
+  .sub{color:var(--mut);font-size:14px;margin-bottom:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+  button{min-height:48px;margin:4px;background:#25323a;color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px 16px;font-size:15px;cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--ac)}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  button.main{background:var(--ac);color:#04281d;border-color:var(--ac);font-weight:700}
+  button.rec{background:var(--bad);color:#fff;border-color:var(--bad);font-weight:700}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .stats{display:flex;gap:22px;flex-wrap:wrap;color:var(--mut);font-size:14px}
+  .stats b{color:var(--tx);font-size:18px}
+  #sentence{font-size:30px;line-height:1.35;min-height:100px;padding:10px 0;text-align:center}
+  .meter{height:12px;background:#0b1013;border-radius:6px;overflow:hidden;margin:10px 0}
+  .meter i{display:block;height:100%;width:0;background:var(--ac);transition:width .06s}
+  .msg{min-height:44px;font-size:14px}
+  .ok{color:var(--ac)} .warn{color:var(--warn)} .bad{color:var(--bad)}
+  textarea{width:100%;min-height:220px;background:#0b1013;color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px;font:15px/1.5 inherit}
+  .keys{color:var(--mut);font-size:13px}
+  kbd{background:#0b1013;border:1px solid var(--line);border-radius:5px;padding:1px 6px}
+  .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:20px;border:1px solid var(--line);color:var(--mut)}
+  .tag.done{color:var(--ac);border-color:var(--ac)}
+  details summary{cursor:pointer;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Türkmen TTS — запись датасета</h1>
+  <div class="sub">Читайте фразы вслух — страница сама обрежет тишину, проверит качество и сохранит файлы в формате для обучения (wavs/*.wav + metadata.csv).</div>
+
+  <div class="card">
+    <div class="row">
+      <button class="main" id="pick">1. Выбрать папку для датасета</button>
+      <button id="mem">или: записывать без папки (скачать ZIP)</button>
+      <button id="zip" class="main" style="display:none">⬇ Скачать датасет (ZIP)</button>
+      <button id="clr" style="display:none">Очистить память телефона (только после переноса ZIP!)</button>
+      <span id="folderName" class="sub" style="margin:0">папка не выбрана</span>
+    </div>
+    <div class="sub" style="margin:10px 0 0">Откройте в Chrome или Edge. Тихая комната, один и тот же микрофон и одно расстояние до него (~15 см) на всех сессиях.</div>
+  </div>
+
+  <div class="card">
+    <div class="stats">
+      <div>Записано<br><b id="sDone">0</b> / <span id="sTotal">0</span></div>
+      <div>Всего аудио<br><b id="sTime">0:00</b></div>
+      <div>Цель: 10 ч (минимум)<br><b id="sPct">0%</b></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <span class="tag" id="stateTag">—</span>
+      <span class="sub" style="margin:0" id="posInfo"></span>
+    </div>
+    <div id="sentence">Выберите папку, чтобы начать</div>
+    <div class="meter"><i id="level"></i></div>
+    <div class="msg" id="msg"></div>
+    <div class="row" style="justify-content:center">
+      <button id="prev" disabled>← Назад</button>
+      <button id="rec" class="main" disabled>● Запись (Пробел)</button>
+      <button id="play" disabled>▶ Прослушать (P)</button>
+      <button id="save" class="main" disabled>Сохранить и дальше (Enter)</button>
+      <button id="next" disabled>Пропустить →</button>
+    </div>
+    <div class="keys" style="margin-top:12px;text-align:center">
+      <kbd>Пробел</kbd> старт/стоп · <kbd>Enter</kbd> сохранить и дальше · <kbd>R</kbd> перезаписать · <kbd>P</kbd> прослушать · <kbd>←</kbd><kbd>→</kbd> навигация
+    </div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Список фраз (можно редактировать: по одной фразе на строку)</summary>
+      <p class="sub">Стартовый список написан быстро — исправьте ошибки в туркменском и добавьте свои фразы. Хорошо работают разные по длине предложения (3–15 слов), вопросы, числа, даты. Для хорошего качества позже нужны тысячи фраз — лучше брать реальные тексты (новости, книги). Записанные фразы не пропадут при правке списка.</p>
+      <textarea id="list" spellcheck="false"></textarea>
+      <div class="row" style="margin-top:8px"><button id="applyList">Применить список</button></div>
+    </details>
+  </div>
+</div>
+
+<script>
+// CORE START — чистые функции (тестируются отдельно)
+function encodeWav(f32, sr) {
+  const n = f32.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    let s = Math.max(-1, Math.min(1, f32[i]));
+    v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+  }
+  return new Uint8Array(buf);
+}
+function frameRms(f32, sr, ms) {
+  const fl = Math.max(1, Math.round(sr * ms / 1000)), out = [];
+  for (let i = 0; i + fl <= f32.length; i += fl) {
+    let s = 0; for (let j = 0; j < fl; j++) s += f32[i + j] * f32[i + j];
+    out.push(Math.sqrt(s / fl));
+  }
+  return { rms: out, fl };
+}
+function trimSilence(f32, sr, padSec) {
+  padSec = padSec == null ? 0.2 : padSec;
+  const { rms, fl } = frameRms(f32, sr, 10);
+  if (!rms.length) return f32;
+  const sorted = rms.slice().sort((a, b) => a - b);
+  const noise = sorted[Math.floor(sorted.length * 0.1)];
+  const thr = Math.max(noise * 3, 0.006);
+  let a = -1, b = -1;
+  for (let i = 0; i < rms.length; i++) if (rms[i] > thr) { if (a < 0) a = i; b = i; }
+  if (a < 0) return f32.subarray(0, 0);
+  const pad = Math.round(padSec * sr);
+  const s = Math.max(0, a * fl - pad), e = Math.min(f32.length, (b + 1) * fl + pad);
+  return f32.subarray(s, e);
+}
+function analyze(f32, sr, raw) {
+  let peak = 0, sum = 0, clipped = 0;
+  for (let i = 0; i < f32.length; i++) {
+    const x = Math.abs(f32[i]); if (x > peak) peak = x; if (x >= 0.99) clipped++; sum += x * x;
+  }
+  const rms = Math.sqrt(sum / Math.max(1, f32.length));
+  const fr = frameRms(raw || f32, sr, 20).rms.slice().sort((a, b) => a - b);
+  const noise = fr.length ? fr[Math.floor(fr.length * (raw ? 0.05 : 0.1))] : 0;
+  const db = x => 20 * Math.log10(Math.max(x, 1e-6));
+  return { dur: f32.length / sr, peak, rms, clipped, noiseDb: db(noise), snrDb: db(rms) - db(noise) };
+}
+function verdict(a) {
+  const w = [];
+  if (a.dur < 0.6) w.push(['bad', 'Слишком коротко']);
+  if (a.dur > 20) w.push(['warn', 'Очень длинная запись (>20 с) — лучше разбить фразу']);
+  if (a.clipped > 3 || a.peak > 0.99) w.push(['bad', 'Перегруз (клиппинг) — говорите тише или отодвиньтесь от микрофона']);
+  if (a.peak < 0.12) w.push(['bad', 'Слишком тихо — приблизьтесь к микрофону']);
+  if (a.noiseDb > -50) w.push(['warn', 'Фоновый шум высоковат (' + a.noiseDb.toFixed(0) + ' дБ)']);
+  if (a.snrDb < 25) w.push(['warn', 'Низкое отношение сигнал/шум (' + a.snrDb.toFixed(0) + ' дБ)']);
+  return w;
+}
+function parseMeta(text) {
+  const map = {};
+  text.split(/\r?\n/).forEach(l => {
+    const p = l.split('|'); if (p.length >= 2 && p[0]) map[p[0].replace(/^wavs\//, '').replace(/\.wav$/, '')] = p[1];
+  });
+  return map;
+}
+function buildMeta(map) {
+  return Object.keys(map).sort().map(id => id + '|' + map[id].replace(/[|\r\n]+/g, ' ') + '|' + map[id].replace(/[|\r\n]+/g, ' ')).join('\n') + '\n';
+}
+function fmtTime(sec) {
+  sec = Math.round(sec); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
+}
+// CORE END
+
+const STARTER = `Ýetjek bolup ugrunda ylgap ýören zadymyz bizi ýaşadýaram, öldürýärem.
+Bütinleý, absolýut azatlyk mümkinmi?
+Bu-da ygtybarly, direg diýer ýaly bir zat däl.
+Gitdikçe agyrlaşyp barýan bu boşlugy nädip azaltsa bolarka?
+Ýok, göwnüm çökgün ýa-da hiç zada höwessiz däl.
+Göwnüme bolmasa, uly firmalar, holdingler agzybirligiň arkasyndan ösýärler, berkeýärler.
+Munuň tersine bolmagy üçin näme etjegimi bilmeýärdim.
+Ýüregiň meýdan küýseýär.
+Bu gün düýne gider.
+Özüni sylaýan hiç milletem top süýräp geleniň üçin öňüňde dyz epmez ahyryn.
+Meniň ol garryda janlylyk, hereketlilik göresim gelýärdi.
+Bu tebigy islegiň has aýdyň düşünilmegi üçin bir mysal bereliň.
+Daýym o wagtlar goňşy obada däl-de biziň obamyzda ýaşaýan eken.
+Bu köp kişiň gaýratynyň çatjak zadam däldi asyl.
+Çäksiz azatlyk diýilen zat barmy?
+Belki-de ol dogry aýdýandyr, kim bilýär…?
+Gany gan bilen ýuwjak bolarlar.
+Ýöne aýlanyp çykanymdan soň, nähili hala düşjegimi bilemok.
+Olar hakykaty her agzamak islänlerinde Hippasusyň çalynan damagyny ýatladylar.
+Onda-da anyk ýol.
+Waka diýsem geňirägem eşdilýär.
+Her üýtgeýäniň aslyndaky üýtgemeýän nagyşa adamzat kanun diýip at dakdy.
+Hasam şadyýan gözlerinde dünýäniň ähli gözelligi jemlendimkä diýdirýär.
+"Kiçijek şazada"da Antuan daýy "Ýürek bilen duýanyňy gözüň bilen görmersiň" diýýär.
+Ýa şeýtanyň oýnymyka?
+«Döküber gelin, özümjik yzyňy ýygnaşdyraryn» diýýä.
+Diňleýijiniň merhemetiniň ýany bilen güýçli bolmagy hem zerurdyr.
+Olam ejesi bilen olaryň üstünden gol tutuşyp uçup barýalar.
+Tä demiň tükenýänçä ýa-da duşman gyrylyp gutarýança nyşana almaly, mäşäni gysmaly.
+O wagt muňa kän ünsem bermändim.
+Watanyň seni hiç wagt hasabyndan aýyrmaýar.
+Ýaş artistiňem degnasyna degdi öýdýän, ýüzi-gözi birhili boldy.
+Bi ýerde ölüm bilen jan çaknyşanokmy?
+Ol biparham daldi, emma urşuň parhynam öňki ýaly duýmaýardy.
+Birdenem gyzlar bäş-alty bolup güsärdeşip geldiler.
+Ýa «men öseýin töweregimdäkilerem hökman yzymdan geler» diýdiňmikäň?
+Bu çäklendirmeler gojalygyň aňyrsyndaky güýçden, paýhasdan habar berýär.
+Soňam ol seň ýanyňa gelmesini seýrekleder.
+Bu dünýäň gurluşy şeýle – diriler ölmeli.
+Kähalatlarda adam ejizligini seljerip hajatlarynyň iň makul sanawyny çykaryp biler.
+Ýekeje düwmä basýaň sesiň Amerikada eşdilýär.
+Ýigidiň gulagyna ors tüpeňiniň okunyň şuwwuldysy eşdilse-de eden zady bolmady.
+Ahyrynda uzak ýoldan, singa keseline bir adam hem pida etmän dolanyp gelýär.
+Ýöne mende reňk adaty reňk däl-de abstrakt many aldy.
+Şeýle-de Gün gidip barýa.
+Bu fitoplanktonlaryň umman gary bilen näme baglanşygy bar diýýansiňizdir.
+Ölümden güýçli bolmak arzuwy adamynyň ejizliginiň soňsuzlygyny görkezýän iň aýdyň subutnamadyr.
+Dünýeden bihabar gülüşip, küýzelerini suwdan dolduryp, ýaşyl-gyzyl öwsüşip deňlerinden geçip gitdiler.
+Gynanmagy maksat edinip ädim ädeniňiz ýadyňyza düşýärmi?
+Siziňem durmuşda Ezizow bilen pikirdeş bolan wagtlaryňyz köp bolandyr.
+Şonuň üçindir mümkin, jennetiň enelerimiziň dabanynyň aşagynda diýilýäni?
+Onsoňam bazara giren ýeriňde, ýerde oturyp satýanlar, alyp-satar bazarçylar bolmansoň zatlaryny arzan berýärdiler.
+Onuň özem «ýalan ýazmadym» diýende, megerem, şony göz öňünde tutandyr.
+Bu düşündirişdäki mätäçligiň ejizlik bilen baglanşygyna hem ünsüňizi çekmek isleýärin.
+Gysgaça aýdanymyzda biz, ummanyň biz edýän ägirt peýdasynyň öňünde böwet bolýarys.
+Ondan gowsy hapa dökülýn bedreler, gaplar hakda aýdaýyn.
+Bir işi amala aşyrmaklyga bolan meýil, niýet, matlap, maksat-myrat, arzuw.
+Soňky döwür hiç zat ýazamok diýen ýaly.
+Emma ony maňa ýatladan, ýazmaga mejbur eden bir waka boldy.
+Sebäbi, hapaň dökülýänini görenden bu işi kimleň etjegini ene aňandyr.
+Bişen miweler bilen bişmedikleri tapawutlandyryp bilmek diýmek.
+Gala-da şoňa garaşan ýaly ertesi ýaryldy.
+Teoriýany düşündirip kelläňizi agyrdyp oturjak däl.
+Birinji halka bolan hajat bölüminde hajatyň, şeýlelik bilen ejizligiň soňsuzlygy barada birazajyk belläp geçipdim.
+Islendik bir zada, ýagdaýa bolan mätäçlige hajat diýilýär.
+Gahrymanymyz bu zatlary eýwandakylara düşündirmek üçin yzyna gaýtdy.
+Duşman esgerleriniň hatary seýreklese-de olar gitdigiçe gala ýakynlaşýardylar.
+Öz çagalygyň, oglanlygyň ýadyňa düşüp gider.
+Onuň doly ady Nurmuhammedem bolsa, hemme kişi oňa Nurum diýýärdi.
+Men näme üçin ölýän?
+Ýöne olar başga-başga zatlar.
+Ýada meň derde galyşym, ölüni direltjek bolmak ýaly bir zatmyka?
+Sopularyň yzyna düşüp, olaryň iýjek naharyna çenli taýýarlap berýär.
+Gorkyň reňki – ýok.
+Millionlarça ýyllap dowam etjek ösüşiň başy nädip başlandyka?
+Hany göreli, ýetýämi ýetenokmy?
+Şonda-da agzybirlik daşyndan-a agzybirlige meňzeýär.
+Aý, haýwanam aňsat arkaýyn ideklemersiň, gaty eldeki janawer bolaýmasa.
+«Kim bolasyň gelýär?»
+Sebäbi her bir adam "Ýetjek maksadym çekjek jebrime degýärmi?" soragyny özünden sorap durýar.
+Alla jan! Alla jan, sen gow-a. Enem saňa gowy diýýädi. Allajan!…
+Ýöne onuň gadymy nagyşlary köpden bäri şeýle durandygynyň nyşanydy.
+Bir gezek ýaşkam «Dutar sazyna tyňňyla diýýänem bar-aý» diýenim ýadyma düşýär.
+Çynym bilen ejize gynanandyryn, gussa batandyryn, ýüregim ýumşandyr öýtdüm.
+Başga-da ýürek bulaýjy reňkler göz öňüňe gelýär.
+Birinjisi derdiňi diňleýäniň merhemetli bolmagy.
+«Aý, görübereris» diýersiň.
+Käte biriniň ýanyna bir işi bitirmegini haýyş etmek üçin barýansyň.
+Uruş döwürleri, açlyk ýyllary adamlar agzybir ýaşapdyrlar diýýäler.
+Onsoň-a bu başyma agram salyp horlaýan «Nirä?» diýen sowaldan dynaryn öýdersiň.
+Mertebäňi boýnyýogyn bolmasaň, tekepbir bolmasaň, gorap bolmajak ýaly.
+Ýagşylyga sebäpkär bolup, onuň gaýtargysyna «goňşyokara» garaşan ýaly garaşýan adamda welin, beýle häsiýetler tapdyrmaz.
+Ýöne duralga-da awtobusa garaşyp duransyň.
+Ýöne belli bir wagtdan soň birzatlaryň nädogrydygny syzyp başladym.
+Bularyň hemmesi daşyndan bizi görkezmäge kömek edýär.
+Magtymgulam «Sözüm diňlän ýok diýip, ümsüm oturma» diýýär.
+«Okyjy näme diýer?»
+Ýekeje biri bolsa-da bolýar.
+Her kim ýatyr – dünýe ilki bolup oýanýan ýaly.
+Maksadyň gözi bulgar burç satyp oturan daýza düşenden göni şoňa tarap gaýtdy.
+Haýyr bilen şer hemişe köçede aralaryndan gyl geçmez dostlar kimin tirkeşip ýörler.
+Siz bir meň bilen deň bolmaň-da...
+Kanagat, edilen tamanyň netijesinden, tama bolsa duýulan hajatdan gelip çykýar.
+Olar buýsanç bilen mergene seredýäler.
+Başlamazdan öňürti, size soragym bar: Ýagşylyk ýagtylygyň sebäbimi ýa-da ýagtylyk ýagşylygyň?
+Ýene bir gün ýaşajagam bolsa, ýaşajakdy.
+Indi seň bilen diňe öwrenip ýörmek gyzykly gelmän başlapdy.
+Soňam tamdyrdan ýaňy çykan ýyljak çörek Orazyň bokurdagyndan geçmedi.
+Durmuşda kynçylyklaryň köpelmegi bilen ýalňyzlygyň artmagy paralleldir.
+Soň gonamçyykdan çykamda töweregim boşan ýaly boldum.
+Ýogsa ondan gaçmagam, edil ölümden gaçyp gutuljak bolmak ýaly akylsyzlyk dälmi?
+Bu soraglary senden düzlüklerde oturan ýerimden soraýan.
+Ýöne käbir häsiýetlerimize üns bermän, käbir häsiýetlerimizi unudyp bileris.
+Onda käbir ägirtleri ýatlap gözüňe ýaş aýlanarmy?
+Ýöne men birinji girdim.
+Onuň ne ýylysy bardyr, ne-de üstüne gök ot biter.
+Lagnatkerde ogul atasyny arakkeş-ä däl, dälem eder.
+Belki, dagy sarsdyrman saklaýan onuň içindäki güýçdür?
+Bar galanjam şü.
+O wagtlar Oraz ýaňy hyrly götermäge ýarapdy.
+Onam okyjy şo bada bilýär.
+«Biderek, aýal gybaty ýaly» diýip goýberdi.
+Gündizki çoz-ha-çoz, top oklarynyň gümmürdisi bolmadyk ýaly.
+Has başgarak mysal edip bugly işleýän mehanikany alyp bileris.
+Olam meşhur akyldar, matematik Pifagor.
+Megerem, olaram jan howuluna urunýan bolarly.
+Sesini çykarman içinden «Ýeten derejäňem şumy?» diýip pikir edýär.
+Bu ýük ýeke çekerden agyr.
+Olar her hili kynçylyklara sezewar edilselerem, öz ygtykatlaryndan dänmediler.
+Çommalyp oturan Maksadyň ilikleri ýazdyrylan penjeginiň syny guma degdi.
+Wi bagyşlaň gapyda adyňyz ýok eken, bu otag siziňkimi - diýip seslendi.
+Bu-da bir dert-dä…
+Senden bidin çöp başy gymyldamaz.
+Ýek-tük ýylgyrýanam zor bilen ýylgyrýan ýalydy.
+Gökdepe galasynyň gabalanyna on-onki gün bolupdy.
+Mähirden, ýylydan doly balkyldap duran maral gözleriň dözümsiz, nebsi agyryjy seredişi.
+Diňe Haljan bir elini ýarasynyň üstüne goýup süýji ukuda ýatyrdy.
+Olar hakynda ýazylanlar.
+Ylmy açyşlar hemişe bize çäklerimizi ýene-de azajyk hem bolsa giňeltmäne mümkinçilik berdi.
+Daýyma-da kesir diýesim gelenok.
+Olaryň serdary Lenin ölüp-ölmänkä ýerine geçen Stalin tutuş özüne kommunist diýenleri gyrgyna berdi.
+Inçeden uzynak ýigit oglan ýaly ýeňil turdy.
+Näme üçin häzirki şahyrlar beýlede dursun, Kerim Gurbannesem onuň ýanynda bärden gaýdýan şahyr bolaýýarka?
+Ýyganja böwürslenlerini satýardy.
+Belki, şondandyr, bularyň arasyndaky serhedi tapmak kyn.
+Bu üçüsi bolsa düýbinden tapawutlydy.
+Adyny gaty bir eşitmedik bolup bilersiňiz, ýöne makalanyň soňuna ýeteniňizde tanyşanyňyza şat bolarsyňyz.
+Ýöne şuwagtlykça gysgaça azatlygyň çäkleri arasynda agzap geçsek bolar.
+Gaýta men öň gaçan ýaly.
+Ýöne öwrenşipdirin, hiçisine seredip beýle gussa giremokdym.
+Gurbannazar «Biz özümiz ýitirýäris ýaşlygy» diýýär.
+Gel, gyzmalygy bir gyra goýaly, dost.
+Emma mesele başga ýerde.
+Sen ondan müň kerem razy bolarsyň.
+Açlyk iýmite, suwsuzlyk suwa.
+Eýwanda başga jaýlara tarap açylýan birnäçe gapylaryň bardygyna göz ýetirdi.
+Näzik gül ýapragy, ýaňy gögeren gyrtyç, ýepelek...
+Düýp düşünje meňzeş.
+Garry babamy öýüne ugradylmaly hassalaryň sanawyna goşýar.
+Dirilikden ýüz öwürip, aşygyňy tapdyň.
+Ýa düzlüklere jan berjek derýalaryň gözbaşyndan teselli tapdyňmy.
+Ölümiň reňki – ähli reňkleri özünde jemleýän ýaly, başdan aýaga – ählisi.
+Ýöne kino kameraň iň kiçijik zatlara çenli görkezýändigini hiç ýadyňdan çykaryp bolanok.
+Gar eräp, ýere ýyly gidende, meýdan ýuwaşjadan, hiç kime görünmän, ýaşyl lybasyny geýýär.
+Herbir ussat alym ýaly James Lind hem başda diňlenmeýär.
+Ejizligiňe düşünmek gözlegi bir gyra taşlap çekilip oturmak diýmek bolýarmy?
+Awgustam geldi. Kim üçin adaty aýlaryň biri, kim üçin…
+Meni gussa batyryp oturanam mende şo ýüregiň ýoklugyna içimiň ýanmagy.
+Bagryňdaky hereketlilik, iki tarapdan gysylmak aňsada däldir.
+Dörtburçlygyň diagonaly irrasional san bolan "kök iki"niň gatlary çykýardy.
+«Dünýä inmek» hem «dünýeden gitmek» diýibem ýene iki sany bölegi bar.
+Hiç bolmanda diňleýijiniň dogry maslahat berme ukybynyň bolmagy zerurdyr.
+Her kim her kim bilen gürleşýär.
+Öwüleniňi isleýäň, emma içiňi ýakaýyn diýen ýaly,... içinden monjuk gözleýädik.
+Şol günden başlap, özümdäki arzuwymyň aýaklaryny güýlüp, ganatlaryny gyrkyp başlanymy häzir bilýän.
+Dünýede-de ýasama ýaşanyň ýaşy segsenden, togsandan geçse-de jyzlanyňkydan üýtgeşikmikä?
+Kakam üçinem tapawudy bolandyr öýdemok.
+Bu-da ygtybarlylygyň alamaty dälmi?
+Asyrlar boýy ugrukdyrylmadyk güýç buguňky ýa-da däriniňki däl-de pikirleriňkidi.
+Daň agaryp gelýär.
+Orazyň welin, ýüregi sähelçe-de üýtgemändi.
+Ata-babalarymyzyň ýene bir häsiýeti hakynda eşdenimde haýran galypdym.
+Ýürekde rak gaty seýrek bolýar diýýärler.
+Hudaýa şükür ol häzirem bar.
+Öňki ýazgylarymyň birinde onuň ýagşy taraplaryny agzap geçipdim.
+Emma hakyna seretseň, bu pikirleri eden sen, ýagşylyk diňe seni synagdan geçirýär.
+Düşünse-düşünmese düşnükli diýýärdi.
+«Hemme zat meň üstüme gelýär, bar tupanlar maňa sataşýar» diýip naladyňmy?
+Meň göwnüme ýagşylykdan ýokarda ygtybarlylyk bar.
+Agzybirligiň nämesi gowy?
+Geliň onda bu eşik mysalyny ulanmana ýene biraz dowam edeliň.
+«Aý borla, haçan ösüljek, haçan beýgeljek, bu zatlar million ýyl alýara» diýdiňmikäň senem?
+Şonda-da kän wagtlap köşeşip bilmändim.
+Bäş diýip jogap berdi.
+Azatlygyň aňyry başyndaky esasy çägi görüp bilýärismi?
+Duşman öňki hüjüminde ölenlerinem ýygnaman ýene çozýardy.
+Onuň özi ýalaňaç, emma ýalaňaçdygynyň aladasyny etmän, ynsana egin-eşik tikmegiň derdinde.
+«Mukamlar başy» saňa ýat bolsa, türkmen tutuş saz sungaty bilen araňda gorp emele gelenokmy?
+Garyň reňki akdanam aňyrdaky bir ak, gülüň reňki hasam üýtgeşik.
+Hiçbir zadyň täsiri bolmadyk ýagdaýynda pikir erkinliginiň çägi barmy, bar bolsa nädip bilip bolar?
+Onuň ak ezýaka köýnegi gyrmyzy donundanam goýy gyzyl görünýä.
+Alla ynsana şeýle täsin duýgulary beripdir.
+Şonda özüňde-de şeýdip gözelleşmek ukyby dörän ýaly bolýar.
+Her kim, başa inen agyr güni gerşinde çekýär.
+Ol elini damjaň aşagyna tutanda, damja eline ýüpekden ýumşak degýär.
+Ýöne iň bolmanda düzlüklere dagdyr öýdýän daglardan habarsyz çöketliklerden biri däldigime-de şükür edýän.
+Belki, mende-de bir döwürler dünýe bilen ýaryş gurjak bolmak bolsa bolandyr.
+Ony biz ýitirp bileris, ýöne ol ýitmeýär.
+Bihaýaçylyga garşy göreşilmese, çäresi görülmese onuň hasam bujrugy artmazmy?
+Öýkenimdäki howany ýene bir gezek çalşyp biljegimem belli däl bolsa…
+Köp halatlarda mamla bolmagyňyz hem ahmal.
+Şäher ýerinde olaryň goýun bakmajagy, guşuň saýraýşyny goýnuň otlap ýörkä diňlemejekleri belli.
+Bu jandarlar gün energiýasyndan peýdalanyp fotosintez hadysasyny geçirip ýaşaýarlar.
+Molla bolup iliň öňüne düşýänlere-de köpegiň şertini goýup bolanok.
+Onda nämäň gözleginde beýle yza çekýärkäm?
+Pikir azatlygy daşky gurşaw tarapyndan çäklendirilmegi has kynyrak bolan azatlyk.
+Şeýdäýmeseň boljagam däl, dünýe-de ýazyjy-şahyr kän, kitab-a ondanam köp.
+Ýöne Hippasusda ýagdaý has pajygaly boldy.
+Eger öldürmek ýaşamak bolsa, belkem ýaşatmak üçin ölmelidir adam.
+Mundan soňky aýtjak bolýan zadym düşnüklidir.
+Pifagor muňa garşy gelip biljek pikirleriň öňüni kesipdi.
+Hytaýyň gülli mejmesidi.
+Gaýta, dilime «öz diýenli», «kesir», «hötjet», «keçjal», «dikdüşdi» diýen ýaly sözler gelýär.
+Hatda şol dogany ýogalanda-da.
+Gurbannazaryň goşgularyny oňa deňänimden boldumy, ynsanyň oýlap tapan gurallaryndan iň gözeli iňňe diýesim gelýär.
+Tördäki gapylara golaýlaşdy.
+Elbetde ejemem menden syr gizlemänsoň men bu wakany bilýän.
+Ol «kommunistler» gynalmaga çydaman biribiriniň ýüzüne geldiler.
+Beýleräkde ýatan sazak böleklerinden köreýän oduň üstüne atdy.
+Mundan aňryk tigirlenere halys ýagdaý bolmansoň Ýer okundan sypmaly dälmi?
+Tutuldymmykam diýip dostumyň ýüzüne seretdim.
+Arada, Moskwaň kinomatografiýa institutynyň ssenariçilikden okadýan bölümine giriş ekzamenleriiniň şertleri bilen tanyş boldum.
+Bu bolan wakanyň Hippasus ýaly möhüm ýene bir gahrymany bar.
+Bu baglanşyga düşünmek üçin ýene biraz seljersek gowy boljak.
+Onda ähli reňk bar.
+Öňüňde-de duşmanyň geljek tarapy – at gaýtarym ýer.
+Bu gezek welin biri-birine arkalaşypjyk tertiplije gezip ýörenlerine duşup gussa batyp otyryn.
+Bu jandarlar uzaklardan gelen umman garyndan hezil edip iýmitlenýärler.
+Hatda dogany oňa iki gezek hyrlysynam ynanypdy.
+Maksat töweregine garanjaklap paket satýan gözledi.
+Düýbiňem düýbi bar.
+Ygtybarlylyk welin, beýle däldir.
+Şonda Ybraýym Edhem elindäki iňňesini deňize oklap goýberýär.
+Bir salym «öwh-ä öwe» başladyk.
+Ýagny buguň kämillige ýetmegi däriniňkiden has uzaga çekipdir.
+Bu siziň diňleýän aýdymyňyza, size berlen tans etmek ukybyna sylagsyzlykdyr.
+Orazyňam maňlaýy çygjardy.
+Hatda Ýeriň reňkem berk, ädimleriň reňkem…
+Şahyram beý diýýän bolsa gözlemegä adaty zat bolmaly.
+Adaty kesellerde kesmek üçin adamy çaşyrýalar welin ruhy kesellerde-de şeýlemikän?
+Ol ilki ylym öwrenjek bolanda kyn görüpdir.
+Wagtynda şu dagam tep-tekiz bolanmyka?
+Köşge gelşip duran uly bir gapysy bardy.
+Yzyraga geçip oturduk.
+Bu maňa gaty agyr degýärdi.
+Olaryň ýyllyk hereketlerini synlap hojalyk işlerinde, wagty kesgitlemekde giňden peýdalanypdyrlar.
+Baý bolasy gelýän, baýlygy durmuşynyň maksady edinenler baý bolýar.
+Gelin bir ýere girmändir.
+Üstesine-de hinleriň agzy örän porsudy.
+Gelnejem oňa nämen jogap berjegini bilmän ahyry «Onda saňa Oguldursungözel diýäýmeli bor-da» diýdi.
+Ýakynda-da biri öýlenmeli.
+Adamlar kakamy kontordan tapmasa öýe, öýden tapmasalar kontora barardylar.
+Ýaňky oglanjyk näme diýdi? Hä, ganyňy köpeldýä...
+Haýsy senede ýazanymam bellemändirin.
+Näme üçin ýaşaýandygymyza üns bermeli.
+Tebigatyň gözelliginden gözüňi aýyrasyň gelenok.
+«Menem ömürboýy şeýle agzybir ýaşaşsadym»
+Bu dünýe ýaşanyňa-da, urşanyňa-da degýän dünýe.
+On ýedi ýaş, «Oglan howlugar, tudana wagtynda bişer» diýilýän ýaşam alyslarda galdy.
+Gynanjyň, gussaň reňki – reňkler ümüre bürenýär, sen olaryň halyna gynanýaň, olar seň halyňa.
+Şu nukdaýnazardan seretseň kislorod bizi ýaşadýaram, öldürýärem.
+Geçinem öz aýagyndan asýandyrlar, goýunam.
+«Häzirki zaman gelinlerinden şo-da daş däldir» diýýäniňiz-ä bardyr.
+Seni bir demde öldürmäne gaýratym çatmady.
+Dünýäň diregi bolup duran ýagşylyk, seni dostuňdan jyda eden ýaly bolar duruberer.
+Ol mundan bihabar gapjygyny açdy.
+Magşar güni ýaly jemendä garaşmandy.
+Muňa dost-duşman – hiç kim garaşmaýardy.
+Hawa, menem owal «Öwgüdir-dä onuň nämesine düşünjek?» diýip pikir edýärdim.
+Berk duran we her gowşagy üýtgedýän üýtgemeýänler birgün üýtgärmi bilemok.
+«Karar» sözi öwrenşen sözümiz.
+Bir topar gyzykdyrjy soraglar aňsatlyk bilen döreýär.
+Bu yzanyň kime, nämä mätäçlikden döreýänini bir tapyp bilsedim.
+Ýazmak, kino almak, döretmek beýlede dursun, durmuşam aslyndan başga.
+Dünýede öler jany ýaşulularyň gürrüňini diňlemekdi.
+Daýym bardy, gargy tüýdük çalardy, çagalary sünnet ederdi.
+Eýsem, näme üçin arzuwlaryma ýetip bilmedimkäm?
+Absolýut azatlyga ýetmek mümkinmi?
+Oraz namazyny okap boldy-da tüňçeleri suwdan dolduryp oduň alkymyna süýşürdi.
+Akylsyz baýlyk gözlär, akylly many.
+«Bagyşla gaharyma etdim» diýipdir.
+Ýöne düşünmesem nädeýin.
+Aýdymyň sesini eştmeýänler tans edýänlere dälidir öýderler.
+Çagalary bilen galan gelni yzynda güzeranyny aýlamak üçin işlemeli bolýar.
+Onda agzybirligiň diregi ýokmy?
+Onuň tagamyna, lezzetine taý geljek zat bir barmyka?
+Ýigidiň özi ýaly sadady.
+Ýeser ýerem agzybir ýaşajak diýip, baryň suratkeş bolmalymy?
+Senem oňa ynansaň...
+Birdenem doganynyň tabydyna daňylan mata bölekleri pasyrdap ýüzüni sypap geçen ýaly boldy.
+O pahyr ýurduny başgaladan soň, sen yzyndan «Razy bolaweri» diýip galýaň.
+Käteler käýýär diýip görünmejek bolardym.
+Gidip barşyňa ýanyň bilen alyp gidip bolmaýan zatlaram, gynansagam bar.
+Tanalýan biriniň ýazan zady bolsa derrew, işdämen okap başlaýaň.
+Öňüňden çykany okap bolanok.
+Ýüregim giňäp gitdi.
+Sebäbi sungat adamsy elmydam gözlegde bolýar, bir zatlar döretjek bolýar, gözlegde ýaşaýar diýip düşünýärdim.
+Men muny egin-eşigimize, saz gurallarymyza esaslanyp aýdýan.
+Olara gözüm gidipdi.
+O ýyl Oraz oglandy. Edil şu işşekçerleriň ýaşyndady.
+Kakam pahyr oglankamam maňa «Kelläň göçgünli» diýerdi.
+Biziň her birimiz gözelligiň zary, onuň intizary.
+Maşgalam, dostlarym hemme gerek zatlam bar ýaly.
+Oňa gara-da diýip bolanok, agam.
+Özüňize gowja serediň.
+Maňlaýyna garry babam bilen sürgündäki dogtoruň arasy gaty gowy eken, ikisi dost ekenler.
+Hiç kimde kommunist bolmak höwesi galmady.
+Ondan gowsy dursaň, otursaň, onuň bilen çaýlaşsaň, düşünişjek bolsaň näder?!
+Öýlenmän dünýeden öten ýigidiň tabydynyň baş ujuna atgulak daňylýanyny Oraz şonda görüpdi.
+Bu meseläni ýeňdiň diýeli.
+Ýene şol garrylar göz öňüme gelip gitdi.
+Diýjek bolýan zadym, doglan ýerimiz, maşgalamyz, alan terbiýämiz, durmuş şertlerimiz diňe özümize mahsus.
+Ol özüne näme diýseler, näme etseler taýyndy.
+Özüň üçin ýazmalymy?
+Ilki bilenem Jelaletdin Rumy göz öňüme gelýär.
+Geliň indi makalaň gyzykly ýerine geleliň.
+Häsiýetiň gözelligi hakynda oýlanan badyma şeýle häsiýetli tanaýan adamlarym ýeke-ýeke göz öňüme geldi.
+Ömri «çagalyk», «oglanlyk», «ýigitlik», «garrylyk» diýip böleklere bölýäler.
+Är-aýalyň arasyndaky agzalalyk uly holdingleriň ýanynda hiç zat ýaly görnübem biler.
+Ol maşynyny gyra sowup saklady.
+«Gurbannazar şahsyýet» diýdim.
+Içiňden edýän pikirleriň üçin özüňi utandyrarsyň.
+Adamogly bütin taryhy boýunça üýtgeýän zatlary synlamagy juda halady.
+Onuň wakalary has çuň bolup çykýar.
+Ana rak keseli barada esasy bilmeli zatlar bilen tanyşdyňyz.
+Olaram hümürdeşip gürleşipjik barýardylar.
+Bir gün ejemden wakanyň hemme maglumatlaryny jemläp has gowy gürrüň bermek dilegi bilen.
+Azatlygyň we güýjüň mukdaryny manyly edýän zat onuň ugry.
+Näme üçindir bu sowal düşünmedik sapagyň ýaly ýadyňdan çykyp gidenok.
+Daýym düşekde ýaraman ýatyrka ejem bilen ýanyna barypdyk.
+Nurumyň ejesi pul düwülen ýaglygyny adamsyna tarap zyňyp goýberdi-de biş-düş bilen boldy.
+Şonda ejem, daýyma «Ýegenleriňe tüýdük çalyp ber, ýogsa bular meni goýanok» diýipdi.
+Aý ýok, edil meniňki hä diýip bilmerin.
+Näme üçindir, muny ýalňyşam däl ýaly görýän.
+Obaň adamlary bu ýagdaýy oňlanoklar.
+Herkimiň öz erki, öz akyly, öz duýgulary bar ahyry.
+Okap ýören ýurduma gelenine ýaňy bir aý bolup barýan dostum bilen irden awtobusa çykdyk.
+Birden onuň jübi telefony hoş owaz etdi.
+Ol öwrenen endikleriniň käbirini goýup bilmerin ýa-da ir turmany kyn görýändir öýderdim.
+Babam geplere gönümel ynanman ilki bilen iň ýakyn dostuny ýanyna çagyrýar.
+Bu ajy pysyrdamasyny diňe mergen ýigdiň özi eşitdi.
+Olaryň arasyna agzalyk düşdümi, näçe uly, baý firmalar pytrap gidýärler.
+Içini hümledip oturan birini görse-de ondan bahymrak daşlaşanyny kem görmezdi.
+Burnunyň çala bildirýän örküjini hyrlyň niline oýkady.
+Dostumam meň ýaly kofäni gowy görensoň, gürrüňimiz alyşyp gitdi.
+Ýa bir balyk ýaly ummanyň düýbüne çümüp bilýärismi?
+Ikiden alyp durlar.
+Kän wagtlap sebäbine düşünmänem gezipdim.
+Ömri dünýe bilen ýaryş gurmaga-da deňeýärler.
+Belkem ejizlige ýakynlaşdygyňça tama güýçlenip dert-derman bir nokatda jemlenýändir.
+Soňam düşünmän gezdim.
+Gelip seretse, damja daşy deşipdir.
+Ýene bir garaşylmadyk ýagdaý bolsa "Altyn gatnaşyk-Golden ratio" nyň irrasionallygy boldy.
+Bu gün bolsa, bir kararlylyga gözüm gidýär.
+Siz kim diýilende berýän jogaplaryňyza heý üns berip gördüňizmi?
+Belki, bulary entegem dowam etdirip bolar.
+Ýigitligiň joşguny diýse, oňa sähelçe-de pis pikir bilen seretmändi.
+Sen ýitirip tapdyň.
+Şol gidişine gidiberen bolsa ol entegem ýokarylara çekilerdi.
+O näme diýdigiň bolýar?
+Beýle bela nämä mätäçkäm?
+Indi seredip otursam iň süýji günlerimem şol günler eken.
+Turup Aýy synlamaga penjiräň öňüne barmadyk Aýbölek ahyry uka gitdi.
+Aslynda dünýe menden bu ýaryşda öň gaçmady.
+Bir kararlylk nire, alty-ýedi sypat nire?
+Ýa-da maşgaladakylaryň hemmesi şahyr, suratkeş diýen ýaly, gyzyklanýan zatlary meňzeş bolsa?
+Kiçi göwün, pespäl bolmalymy?
+Bu bolsa tamanyň iň kämil haly bolan ynançdyr.
+Jebriň manysyzlaşmagy sabyrsyzlygy emele getirýär.
+Elhenç sebäpler elhenç netijeler berdi, köp gan döküldi.
+Özlerem porsa-da şeýle bir öwrenşipdirler.
+Edil düýnem beýle sowal akylyňa-da gelip bilmejek ýalydy.
+Ol şu wagta çenli ýüreginiň bardygynam bilmeýärdi ahyryn.
+Aglaýyn, güleýin, ýigreneýin, söýeýin – göwnüm rahatlananok.
+Hemme zadyň gymmaty bir-biri bilen baglanşykly.
+Bu birlik adama güýjüň gapysyny açdy.
+Ýöne adamlar ünslerini bu ugurda jemlemänlikleri sebäpli ýaragyň kämilleşmegi alty asyr aldy.
+Tüňçelerem howlugsaň-a rikge eder welin, häzir hasam çalt gaýnady.
+Ýok, kyn göremok.
+Birzatlar öwrenmän geçirýän ýekeje sekundymam ýokdy.
+Ikimizem olar barada bir sözem geplemedik.
+Onda-da belki garrylygyň we keselleriň çäresini tapmak nesip eder.
+Ýöne eger üýtgeselerem bu has beýik bir üýtgemeýän tarapyndan bolar.
+Oglanlaryñ biri türkmençilige bolan ýigrenjini beýan etdi.
+Üns berseňiz, onuňam çyn gözelligi häsiýetindedir.
+Gadym döwür we dogry aýdany üçin öldürilmek diýenimden kelläňize Galileo gelip biler.
+Beýle ýürekden ýylgyrmak üçin bir awtobus "gözli" adamyň görübilmän seniň görýän zadyň näme?
+Ýogsa daň adam üçin agarmaýarmy näme?!
+Gurşun gülle edil barmaly ýerine nokat goýan ýaly barjak.
+Düýş, fantastika, gan-da-pyçak, ölüm, öldürmek diýen ýaly zatlaram bolmaly däl.
+Biziň hemmämiz, bolmanda meniň tanaýanlarym öwgüni halamyzok, şöhratparazlygy ýigrenýäris.
+Ine şu ýerde mesele tama baglanýar.
+Hakykatmy, adalatmy, soňsuzlykmy, mähirmi, saplykmy ýa hemmesini birlikde berip biljek birimi?
+Sahydan «Saryýany» aýyrsaň nähili bolar?
+Ýöne Pikasso şöhratyň hasabyna meşhur däl, elbetde.
+Gumuň jümmüşine gitdik.
+Nurum begenjine nädip guş bolup uçmady biz haýran.
+Oraz gulaklaryna ynanmady.
+Ine bahym bu sowallaryň baryna jogap tapan ýaly, ýazmaga başlaryn.
+Haýsy ujuna ýakyndygymyz barada hiçhili maglumat ýok.
+Bu ýagdaýyň subutnamasy Pifagory däliretdi.
+Beýle pikirleri etmezligi optimistlikdirem öýdemok.
+Alaýsa-da ugruny tapyp, onuň bahasyny töleýär.
+Ine olar: arakhorlar, narkomanlar, däliler hakynda ýazmaly däl.
+Gurbannazar oňa «Sen gara kündükdenem akmy?» diýerdi.
+«Nirä?» diýlen sowalam seni şol mana eltmeýärmi näme?
+Ertekä meňzeýär gerek?
+Duşman oky döşünden giripdir.
+Hemişe öýde oturanymdanmy, okaýan zadymam az.
+Gaýta, ýolda ýatan bolsa, aýryp bilmeseň, sowulyp geçmeli bolarsyň.
+Maksat oglanjygyň bolşuna ýylgyryp burç satýan daýza seretdi.
+Honda düşen batyram ala gar meýdanda bir-iki agdaryldyda ýatyberdi.
+Ölümi ýatlamak diýmek — pikiri durlamak diýmek.
+Ýöne şol etýudda ýazmak bolmaýan zatlary öňünden aýdýarlar.
+«Sylag-hormat agyr ýükdür, seň boýnuňa uly jogapkärçilik goýýandyr»
+«Karar», «kararly» sözüni çalyşýan, manydaş sözleri gözledim.
+Bolmalysy hem şeýle.
+Birden tisgindi-de başyny galdyrdy.
+Geliň bügün tebigatyň iň geň hemem kän bir bilinmeýän wakalaryndan biri barada gürrüň edeliň.
+«Bu meniň başarjak işim däl» diýipdir.
+Bular hem mertebe ýaly görünýär.
+Sähel salym öň saçagy alyp, zordan «Taňryýalkasyn» diýeňde ýüregim gopdy diýjek bolýamyň?
+Bu nä boluş?
+Ýazyjy meşhur bolsa, eserine düşünse-düşünmese öwýänlere-de duşulýar.
+Hatda köp halatda merhemetsiz kişi dertlini idili diňlemeýärem.
+«Şu gün ýatdym, ertir düýbünden başga duýgy bilen oýandym» diýmek däl.
+Atmosferadaky kömürturşy gazy tolkunlar we başga dürli tebigy hadysalar arkaly suwda ereýär.
+Şeýlelikde hem atmosferadaky kömürturşy gazyny azaltdygy bolýar.
+Beýdip ýetiljek agzybirlige-de höwes eder ýaly däl.
+Höwesiň ýagşylyga sebäpkär bolmakda bolsun.
+Ýa-da «has berk ýapyşan daşlarym meniň bilen» diýip dowam etdiňmi?
+Beýle adamlardan arzuwynyň nämedigini sorasaňyz dertsiz, gamsyz dünýä isleýändiklerini aýdarlar.
+Ukybymyzy kämilleşdirip bilýäris, ýöne çäksizleşdirip bilemzok.
+Emma bu, içimiň boşlugyndan ýaňa däl öýdýän, aşa dolulygyndan ýaňadyr belki.
+Hem eýwandaky ýaly köp adamam ýok.
+Aslyna dolanybam gelip bilenok.
+Oraz kömekçi oglanlaryň özara janygmasyna gözüni açdy.
+Aslynda bu ýagdaýy onuň subýektiwligine hem baglap bolar.
+Ejesi «Tüweleme, siziň tohumyňyz mergen-ä» diýip arkasyna kakypdy.
+Gün çyzylar, bary ýene başlanar.
+Ýöne ýarag niýetine ulanylmaýar.
+Azatlygymyzy jemgyýet bilen bölüşmedik.
+Muny dünýäniň iň owadan matasyndan tikilen, iň nepis nagyşly köýnegem saňa berip bilmez.
+Ýöne durmuş diýlen dilewaryňdan, ýazyjyňdan has güýçli, çeper.
+Akmaral gelneje oglunyñ okuwdan gaýdyp gelenine şeýlebir begendi.
+Onsoňam men bärde senden köp wagt ötürdüm.
+Oraz sazagyň egri şahasyny olaryň biriniň sapyndan geçirip öňüne çekdi-de çaý demledi.
+Ýaranjaňlygyň, günäň reňki – tüýküligiň reňkine meňzeýär, ýüregiňi bulaýar.
+Olaryň tutawajynyň täzeliginden gaty köp ellenmedigi mälimdi.
+Bu gezek men size üýtgeşik bir açyş barada gürrüň bermekçi.
+Özi sowgat berýär, emma sowgat almaýar.
+Endikli eller derew tüpeňi çalyşdy.
+Belki, meseläni başgaça aýtmalydyr – näme ýazmaly däl?
+Bu-da ygtybarlylygyň güýji dälmi näme?
+Geýnüwli ýigidiň ogluny öwüp aýdanlaryny gaýta-gaýta gaýtalady.
+Heý öldüribem bir ýaşamak bolarmy.
+Mergen göz gytagyny murty ýaňy garalyp başlan oglanlara aýlady.
+Üme düşýänem az däldir, her kime özüň ýalydyr öýdüp baha berme!
+Häzirem ýazmany goýasym, öz-özüme «Üme-de ýer goý» diýesim gelýär.
+Kän bir elim işe baranok.
+Bu gün welin, näme jogap berjegiňi bilmän dursuň.
+Doganam: «Aglak oglandanam awçy bolarmy?» diýipdi.
+Adam kän ýüregini açyp ýörýärmi, hekaýa, goşgy bahana bolmasa…
+Hakykatdanam ene näderdi?
+Kanunlar üýtgeşikleriň aslyndaky birligi görmegimize kömek etdi.
+Köplenç bolsa açlyk, hassalyk ýaly ýagdaýlarda hajat özüni mälim eder.
+Aslynda gözlege muşdakdygymyzy aýtmak bilen bagtyň göni gözlegdedigini aýtdyk, makalany tamamlasagam bolýar.
+Ýöne özüniň ýalňyşandygyny kabul edip bilmejek derejede kejirdi.
+Oraz sähel salymda ony didiwana mündürdi.
+Men birhili boldum.
+Ýöne mesele duralgada-da, garaşdyrýan awtobusda-da däl bolaýmasa.
+Onuň edil özi oda ýakylyp barýan ýaly gözjagazlary balkyldaýardy.
+Edarada ýeke özümdim.
+Keýpem alsam alýadym welin, sütemi has agyrdy.
+Ynha, indi çäýnekli wakany ýatlap oturşyma kakamy günäkärläp bilemok.
+Belki, saz diýilýäniň nämediginem men şol gün duýandyryn.
+Näme etsemem kakamyň meni, meniň kakamy görşümden has gowy görjekdigine akylym ýetip durdy.
+Soňam ejesi gapylaryndaky bulgary satmaga äkidende ýany bile bazara gidýärdi.
+Edil şol wagt seni öldürmäne başlan wagtymdy.
+Tarkowskiý «Döredýän adam wyjdanyny diňläp döretmeli» diýýär.
+Tomaşaçylardan biraz geçirimlilik diläýmesem…
+Bu çöküş ýagdaýy, bu kiçijek bölejikler ummanyň düýbüne ýetýänçä hepdeläp dowam edip bilýär.
+Hawa, şeýleräk gürrüň boldy.
+Tanamak prosesi aslynda gözlegden ybaratdyr.
+Bu bolsa gymmatlyklaryň subýektiwligini döredýär.
+Islendik bir jandaryň hatda barlygyň iň uly hajaty öz ukybyny dogry usulda görkezmekdir.
+Ol kimiňdir biriniň jaň etmesine begendi.
+Aslynda adamy kän gürletmeýänem şol manylyk bolsa gerek.
+Içi manydan doldurulup bilinmedik azatlyk näçe giň hem bolsa boşdur.
+Muny oňa enesi heniz mekdebe-de gitmeýäkä öwredipdi.
+Hoşamaýlyk bilen bolýan däldir -dä, elbet.
+Şonuň üçinem adam diýilen jandar ýygy-ýygydan eýelik düşüm ulanmagy gowy görýär.
+Göwnüme bu häsiýet welilere, ylymy ýeten, atlary uly hormat bilen tutulýan işanlara mahsus ýaly.
+Hany pakediň ýokmy?
+Men-ä dost, ygtybarlylygy ýagşylykdan gowy görýän.
+Olara tekäň kimdigini görkezdiň.
+Edil ýaňy meň elimden amanadyny tabşyran orsam ýeke-ýeke sanardan kän.
+«Kakam näme maslahat bererkä?» diýen pikir ilki kelläňe geler.
+Şeýle mukaddes synçylygyň netijesinde öwrenilenlere ylym, bu synçylygyň ussatlaryna bolsa alym diýildi.
+Dürli zatlara bolan teşneligimiz ejizligimiziň ìň uly nyşany.
+Ýene bir pikire haýran galdym.
+«Dogrusyny aýdan uýalmaz» diýen ýaly nakylam bar öýdýän.
+Gelinler gaýdyp hapalaryny dökmänmişler.
+Dostum, şeýle gerek?
+Ölümden agyrlar we ölümden ýeňiller.
+Geliň onda bagt zynjyrynyň birinji halkasy bolan hajatdan başlalyň.
+Sinonimi bolan matlap hem talap etmekden, islemekden gelýär.
+Hany onda birazajyk sosiallyga-da göz aýlalyň.
+Ol çeşme seni ýene umytlanmaga iterjek höwes bolar.
+Ýöne birinji halkadan gözleg eken diýip goýmak bolmaz, dowam edeliň.
+Häk, şol ýagşylygy etmedik bolsa bolmaýarmy? diýersiň.
+Ol senden ýagşylyga hantama.
+Iki okam boş geçmändi.
+Irdenki ys täzeden burnuna uran ýaly boldy.
+Nämäni görýäň gelneje?
+Edil şu ýerde biziň dadymyza ölüm ýetýär.
+Ýadyma düşýär, bäş ýaşlarymdadym.
+Manyda şeýle uly güýç, hakyky batyrlyk bar.
+Hakydaňyzy gözden geçiriň.
+Şeýlelikde has uly, has çylşyrymly, has üýtgemeýän bir kanunyň gözlegine çykyldy.
+Nurumyň kakasy ady hammam, köne kümäň içinde çugutdyryp näçe oturanynam, gözünden ýaş syrygýanynam bilenokdy.
+Bir ýüregiň zordan ýerleşýän ýerine ikinji gysylyp salynan ýaly boldy.
+Garryja enäniň çybşyldap nireden çykany bildirmedi.
+Indi bäş ýyl bäri sypdyrman gidýän ýerimize bu gezek kino surata düşürmäge gitdik.
+Maksat laýyk bazaryň deňinden barýardy.
+Ine şu soraglarymyzyň esasy jogaby şu gezekki makalamyzyň temasy bolup durýar.
+Meň bilýän zatlarymy kakam bilenokdy.
+Ilki bilen aklyňa düşünjelilik gelýär welin, ýöne düşünjeli adamlaryňam oňuşyksyz ýaşap ýöreni kän.
+Sahy agany gonamçylykda goýup gaýtman bolmaýar.
+Tekepbir bolsaňam halanaňok, mertebesini gorajak bolýanam beýle söýlüp baranok.
+Saklanybilmän gapyny biraz itdi.
+Ýigidekçeler gaýta-gaýta adyny tutuberdimi, diýmek ol şehit.
+Gurbannazar Ezizowyň şahyrlygynyň syry nämedekä?
+Birden iňkise gitdim.
+Dünýede gör näçe kişi özi, durky birhili, emma başga hili ýaşap ýör.
+Däriniň ýarag şekline girip uruşlarda möhüm täsire eýe bolmagy Harariniň pikiriçe alty asyr alypdyr.
+Nurum welin, kakasynyň urulmagyna namys etdi.
+Hawa, şeýle kommunistleriň arzuwyny edip geçip gitdiler bolşewikler.
+Aýralygyň reňki – ajy burçuň, gaty ajy burçuň tagamy ýaly, ýakyp barýar.
+Ýaman gowy zat, ganyňy köpeldýä, daýy.
+Gyzaryp dogan Güne «Nirä?» diýilmeýär.
+Hernä, bolsa-da, ýataklarda iltelgi duran at-ulag-a göze ilenok.
+Indi rak barada gürrüň açylan ýerlerinde siziň hem bir pikire eýe bolmagyňyz has aňsat.
+Üýtgemeýänleriň gözlegi dowam etdigiçe adamzat ýene bir zadyň anygyna ýetdi.
+«Karz ber-de, yzyndan dilegçi bol-da ýör» diýip pikir etmegiň mümkin.
+Ýöne biz o döwürler çaga süýtdeş daýymy, doganoglan daýymy tapawudyny bilemizok.
+Genleri ýüz göterim meňzeş ekiz bolaýan ýagdaýymyzda-da tejribelerimiz üýtgeşik.
+Bulara eýe çykjak bolsaň olary ulanyp eden işiňe-de eýe çykmaly bolýar.
+Doganynyň «berekellasynam» alypdy.
+Ýöne problemanyň çözgüdini tapýar.
+Sen ýene şol dünýäň diregi hasaplan ýagşylyk etmek duýgusyny günäkärläsiň geler.
+Emma bu ýagdaý olaryň ikisinem şol bir zat etmeýär.
+Barmagyňam degiräýmegin, ogluma.
+"Ikimiz gygyrşamyzda, guşa gözümiz düşüp utanar ýaly diýip aldym…"
+Hawa, toý edesim, nikamyň gyýylanyny isleýän.
+Ýigitlerem mundan artyk ýakynlaşman yzlaryna dolandylar.
+Mergen kim bilýär nämedendir bir zatlardan çekinip, dogrynyň çepini ýa-da sagyny gözlejeklerden däldi.
+Olary göz öňüňe getireniňden iniň tikenekläp gidýär.
+Isleýän, gerekli bolan zadymyz biziň hajatymyz bolýar.
+Ol öýüň törüne geçip oturar, gabagyny galdyrasy gelmez.
+Ynha, hamana dag goçyny alyp gelen ýaly Oraz uran käkiliklerini ejesiniň oňünde goýupdy.
+Bu makalany ýazmagymyň asyl sebäbi şeýleräk.
+Şeýdibem gaýtadan ylym öwrenmäge başlapdyr.
+Adaty hirurglar ýatyrmak üçin narkoz ulanýan bolsa biz oýandyrmak üçin hakykaty ulanýas diýerdi belkem.
+Ýöne köplenç manyly gürrüň ýaňra adamdan az çykar, az gürleýäni welin, diňläsiň geler.
+Oňa bolan höwesem her kimde birhili.
+Şonuň üçinem ony batyrgaýlyga itekleýärdim.
+Ýüregiň gopmasa aždarha geläýsin, emma bir gopsa...
+Edýän işime şärik tapsam günäm ýeňläýjek ýaly pikir edendirindä.
+Jogabyny berýäňem – agzalalyk başlanýar.
+Ejeden ygtybarly adam barmy dünýede?
+Bu bir hili reňkleri görmek däl-de, duýmakmy, syzmakmy…
+Megerem, mundan artygy artyk, galanyny «üme goýaýyn».
+Ol hiç haçan ýaşaýşy wasp edýänleriň ölümi unudyşy ýaly etmändi.
+Iki ýagdaýda-da ýüze çykjak hajat sanawynyň adamdan adama üýtgejegi mese-mälimdir.
+Ýarpy ýolda-da düşüp galýan.
+Pikir dünýämizde nämäni, kimi nirä oturtjakdygymyzy bilmek üçin ilki bilen olaryň gymmatyny kesgitlemeli.
+Onuň göwnüne henizem aýaly: «Barmagyňy ýeke-ýeke soguraryn» diýip duran ýalydy.
+Hany, seniň içiňdäki howruň, derdiň?
+Giden ýerleriňiziň, eden işleriňiziň hemmesini gözden geçiriň.
+Ölüme bir pursatlyk prosesdir öýdýänler bilen kän bir ylalaşasym gelenok.
+Bu ýagdaýy görüp bilmek geniligiň, paýhasyň birinji kanuny boldy.
+Gysgaça aýdyp geçsem, Pifagor sanlaryň gatnaşygynyň mukaddesdigine we älemi şolaryň gatnaşygynyň dolandyrýandygyna ynanýardy.
+Sebäbi pikirlerimiz, bar bolmak hem-de ýol almak üçin fundamental maglumata mätäçlik duýýar.
+Saňa biraz ýokardan seretse-de, gelişmän durmaz.
+Gaýta özüni ogurlyk edýän ýaly duýup, bolşundan utanypdy.
+Gadym döwürlerde çyndanam bir adam şeýleräk bir sebäpden öldürildi.
+Aramyzda bir dym-dyrslyk boldy.
+Ajjyga ýapýan, näme derrew al-petimden alýaň?
+Şol bada-da tarapyň müň dürli goşmaça taraplary ýitirim boldy.
+Ýüregiňe düşse ýa halamasaň telefony öçüräýmeli.
+Adam bilesigeliji mahluk-da.
+Iň ýokarydaky nokady ünsüňi çekýär.
+Gamçynyň şarpyldysyna ýel ýaly göterilen atlar salym geçmänkä oba aralaşdy.
+Gowsy bu pikirimiň üýtgemegine sebäp bolan wakany, belki-de wakalary gürrüň bermäýin.
+Tapdym, meňki ýaly hereket edýän köp adam tapdym.
+Şü ýaman gowy zat, gany köpeldýä. Alaý.
+Köpüsem dünýä edebiýaty, iň meşhur, saýlama ýazyjylaryň, şahyrlarynyň ýazanlary.
+Menem bir bada näme jogap berjegimi bilmedim.
+Bolmasa-da derileri gowşap, ýagdaýdan düşüp ölüp gidiberýäler.
+Öýe golaýladymam welin, azan sesi eşdildi.
+Şu sebäpli hem olara umman gary diýilýär.
+Saňa häzir Haljanam düşünmez.
+Oraz gaňrylyp dostunyň ok atýan ýerine seretdi.
+Ähli zat reňkini ýitirýär.
+«Nirä?» diýen sowala jogap berip bilýänler, göwnüme näme üçindir şol parlak Güne meňzeýär.
+Ýa-da diňe ýazasyň gelende ýazmalymy?
+Sagdyn öýjükde bu mutasiýalaryň hem öňüni alyjy ýa-da bejeriji sistemalar üpjün.
+Jogabyn tapmasam özüm günäli.
+Fizika ters gelyänini bilyän yöne belkem bu ulanjak terminim ruhlar älemine ters hem däldir.
+Mundan soňky ädimlerimi gaty seresaply ätjekdigime söz berýän.
+Wyjdanyň näçe talapkär bolsa, duýgur, gaýratly bolsa, seňem ýazýanyň diňe çynýüregiňden çykar, ýalan ýazmarsyň.
+Bu sese Oraz gözlerini ýalpa açdy.
+Beýle manyly azatlygyň çäkleriniň giňelmegi üçin yhlas edeniňe deger.
+Geliň onda ölümiň nädip pikir durlaýanyna göz ýetireliň.
+Sen göreş-göreşme şere şärik bolma.
+Şugün gaty yadaw bolmagyma garamazdan az ýatdym. Şol sebäpli häzirem özümi halsyz duýýaryn.
+Soň güýz düşer, aňyrsam «gazaply gyş…»
+Onda şeýle soraglar ýüze çykýar.
+Aslynda-ha diline seretseň köp kişi gowy maslahat berdi.
+Daşymda ejem, gelnejelerim, aýal doganlarym kebelek bolup aýlanypdyrlar.
+Olaryň sarsman, haýbatly duruşlaryna bendi bolanyňy duýman galýaň.
+Kakam kolhoz başlygy, daýymam elinde ýüpekçilik brigadiri eken.
+Hiçisiniň ýüzünde beýle mähir, beýle ýylylyk ýokdy.
+Ýöne durnuksyz durmuşda bu gymmatlyklary dowamly hasaplap durmak aňsat däl.
+Oraz ajy ýuwdundy.
+Azyndan üç ýyla geçendir.
+Ömründe hiçhili uçýan zat görmedik adamyň pikiri uçmak düşünjesine ýetmän biler.
+Öýüne gelen Maksat bulgar burçly pakedi alyp maşynyndan düşdi.
+Gapynyň ýanyna golaýlaşdygyça onuň çalaja açyk durandygy göründi.
+Bäh, horazam bar eken-aý.
+Dogrusy, ol öz tabydyny görýärdi.
+Içiňizde "hawa" diýýänleriňiz bar bolsa tejribeleriňiz size dogry jogaby berdirdi.
+Ýöne ahyrynda esasy işi hut özüm edenligimi boýnuma alýan.
+Bu bolsa aýlanyp dolanyp ýene biziň ýaşaýyşymyza zeper ýetirýär.
+Beýle zat mümkin däl, meniň gözüm gaty gowy görýär.
+Näme üçin biz agzalalygy saýlaýarys, agzybirligem gowy görýäris?
+Daşyňy gurşaýan näbellilikler onuň haýbatyny hasam artdyrýar.
+Inçejik sapak onuň gözünden zordan geçýär.
+Hajatyň soňsuzlygyny ýokarda ukyp bilen baglanyşdyrypdyk.
+Öýkesi ýazylyp, kakamy bagyşlasa-da yzyna dolanyp gelmändir.
+Ýagny matematika dilinde aýtsak hemme sanlar rasional sanlar bolmalydy.
+Edil şonuň ýaly bigaýratlaýanam ýok.
+Onuň ýene birden gaýtalanmazlygyny isländir.
+Ýazanlarym köpleriň göwnünden tursa-da, dädem olary halanokdy.
+Ine şu sebäpli hem maksat islendik hereketiň özeni bolup durýar.
+Olarda başga adamlarda kän duş gelmeýän bir häsiýet, bir düşünje, ýörelge bar ýalydy.
+Belki ondan öňem adamlar meňzeş pikirlere çümendirler.
+Awçylyk höwesleri bilen diňe şol adalarda tapylýan müňlerçe haýwanyň köküni sowurýarlar.
+Emma boýnyýogynlyk, tekepbirlik diýlenem bir zatlar bar.
+Giň bir eýwanda birtopar adam aýlanyşyp ýördi.
+Her zadyň gymmatyny bilmek üçin bize örän agyr, berk, sarsmaz bir bilinýän gerek.
+Mahluklaryň wagtyň täsirinden sypyp, gutulyp bilmeýändikleri aýratyn bir makala bolup biljek tema.
+Emma ol Ezizowyň we Magtymgulynyň goşgylarynyň köpsini ýatdan bilýär we goşgy sungatyny-da halaýar.
+Obalylar bu ýagdaýy eýdip beýdip sürgündäki garry babama-da eştdirýäler.
+Ol namazyna howlukdy.
+Has dogrusy bu jezany grekler çekdi.
+Ezizowyň her gezek güýz barada ýazanynda aslynda ölüm hakynda ýazýandygy hemmä mälim bolsa gerek.
+Emma ol ne däriň ýiti ysyny, ne-de gulagynyň tüpeň sesinden soň şaňlamasyny duýýardy.
+Mergenler ýene hyrlylaryny işledip başladylar.
+Ýüzmek balygyň iň uly ukyby, şol bir wagtda-da iň uly hajatydyr.
+Sözlük manysyndan hem görnüşi ýaly maksat arzuwdan, islegden gelýär.
+Onsoň sebäpkärden ýagşylyga garaşmak Hakyň öňünde seni günäkär edýär.
+Dogrusy, ýer ýarylmady, men girmedim.
+Adamlar pikirlerini bu taraba ugrukdurmandylar.
+Ol ber diýseň, saňa janyny ýaýdanman berer, emma berdim diýmez.
+Erkiňi oňa tabşyranyňy duýman galýaň.
+Bilmände-de bu käriňe ikilik etdigiň bolýar.
+Diýmek ukyplarymyzy ýagny özümizi dogry tanamak hakyky bagtyň birinji hem esasy ädimi bolup durýar.
+Käselerde ýarpy galan çaýlar sarsgyna titräp galdy.
+Käbirleri bolsa belki täze "myş-myş" hinleri taparyn umydy bilen täze otaglara gadam basdylar.
+Wah, görgülä şeý diýdireňsoň, gaýdybyň bolarmy?
+Soňky döwür häli-şindi aýdylýan «aga» sözüne tüýs gelşip durandyr.
+Orazyň ýadyna bir gezek Haljan bilen suwa gelýän oba gyzlaryny gamyşlykda bukulyp, synlaýyşlary düşdi.
+Şeýle bolmasa kim ulusyny diňlejek däl?!
+Bu nähili ýaş bolýar?
+Hökmirowan, hökümdar reňk.
+Barsak Mylly aga-da, Hury Halmämmedem, Sahy Jepbaram, Kerim Gurbannepesem, Şaja Batyram…
+Ahyry öýlerine ýetenlerinde olaryň öňünden kakalary çykdy.
+Mamam "Bä bu oglan ýetimhanada wagtymyz ýuwaşja oglandy" diýýär.
+Akýan zat bir ýerlere barýar, ýöne köp zatlaryňam deňinden geçýär.
+Ol aýagynyň ýere degýäninem duýman barşyna içinden aýalyna alkyş aýdýardy.
+Gaty manysyz eşdilýänini bilýän, ýöne hawa, şowagt çyndanam aýbymy körden bukmak isläpdim, utandym.
+Ölýändigine gynanýanlar asly, durky bir zat isläp, özleri başgaça ýaşanlar bolaýmasa…
+«Düşündirişli sözlügi» açdym.
+Kyýamat ahyr güni Alla diňe ynsandan sorag edermiş.
+Adamlaryň edip biljek zatlarynyň her haçan bir çägi bolan.
+Mümkin ol oglanyň türkmençesinde-de soňky «a» harpy uzaldylyp aýdylýan «yza» sözi ýokdur…
+Onuň jogaby garynjanyňky ýaly pespäl bolmaýar.
+Merhemetsiz kişiniň derdiňi bilmegi howpludyr.
+Şonda biriniň ýaramaz iş edenini eşdip «Ol namaz okaýar-a?!» diýenimi bilmän galypdym.
+Ýuwaş-ýuwaş düşünersiň – muny oňa etdirýän özünden hoşallyk duýgusy.
+Ony tomsuň jöwzasam, gyşyň gazabam guradyp, soldurmaýar, ajalyň ajy aýralygam.
+Men, soňky ýyllarda ýazmakdan uzaklaşdym, hatda okamakdanam, diňlemekdenem, belki-de görmekdenem.
+Munuň özeninde bolsa hemme zadyň biziň isleýän halymyzda bolmagyny arzuw etmegimiz ýatyrdy.
+Sözlükdenem gözläp gördüňizmi?
+Garahassalyk diýdiler, «awçy jigim» diýip ýanyndan aýyrmaýan doganyny alyp gitdi.
+Galaň içinde ýarylýan top oklarynyň derdinden ýer goduk-godukdy.
+Az-azdan artýan ylymy ony dünýä meşhur, il-güne haýyrly uly alym edipdir.
+Daglar sabyryň özüne sabyr etmäni öwredäýjek ýaly.
+Onuň gözlerinden ýaş syrygýardy.
+Çünki sen ýurduňa, milletiňe näçe ýaşyňda bolsaňam gerek.
+Hajatyň içgin tanalmagy bolsa çözgüdiň ýagny kanagatlanmagyň gapysyny açýar.
+Dogry welin, gyzykly ýeri «gapdala çekilmekde.»
+Ýok ol kanuny bozup ýa-da jenaýat edip, ýumuşyňňy bitirmeli däldir.
+Şol atgulaklaryň şu wagt ýadyna düşmesinden mergeniň süňňi gowşap gitdi.
+Hatda epesli artýaram.
+Arka-da ýok, sag-solam.
+Ony alyp gitdiler.
+Bu sowalyň saňa berlen güni çagalygyň bilen hoşlaşanyňy syzarsyň.
+Eger şeýle bolmadyk bolsa, daýym ony bagyşlamazdam.
+Bu diýdigim, Dug, entek ýaş oglankam özüme eşigi göwrämden uly tikerdim.
+Gözlegiň agyrlygy tapmagyň berýän lezzetini artdyrýar.
+Olaryň käsini görsem, köpüsiniň deňimden geçip gidýändigimi duýýan.
+Birdenem gyzyň ýüzüniň gyzaryp gidişi, nazarynyň aşak bakyşy.
+Hakykaty ganlary bilen jar çekenler hem bolar.
+Hatda şu gözel tebigatam ynsanyň şol gözelliginden ejiz.
+Bu sowalyň jogabynyň şeýle uly güýjüniň bolaýýan ýerem bolýar eken.
+Bu, pikir azatlygynyň daşky gurşaw tarapyndan bilkastlaýyn çäklendirilmegine mysal.
+Dost, nähili pikir edýäň, belki öwgini, şöhraty özüň ýörite gözlemeseň bolýandyram.
+Ýöne taryh boýy çägimizi giňeltmegimize kömek eden bir zat bar - "açyş".
+Ýa herkimiň diýen sözüni özüne gaýtaryp berdiňmi?
+Belki, onda hakyky dostuň häsiýetleri bardyr?
+Ýöne ynsanyň ölüme düşünşi haýwanyň düşünşinden başgarak bolaýmasa.
+Ol şonda maňa ýene bir gowy pikir aýtdy.
+Seň toý edesiň gelýärmi? Bu gyrgynçylykda toý küýsediňmi?
+Bularyň hemmesini etdirýänem ilki öwgi, öwginiň yzy bilenem gelýän şöhrat dälmi?
+«Bu zatlar meni hasam ýalňyzlaşdyrýar» diýip zeýrendiňmi?
+Ol kiçijikliginden Aýy synlamagy gowy görýärdi.
+Ikinjisi derdiňi diňleýäniň güýçli bolmagy.
+Göwne degişenine bir degdimikä?
+Adamlaryň aglaba bölegi eýwanyň burçlaryna egilip gulaklaryny ýere beripdiler.
+Şeýle dälmi, eýsem?
+Belki, jahan Adam ata üçin ýagtylandyr?!
+Belkem ýalňyş sosiallygy geýinenimiz üçin ýeke duýýandyrys.
+«Bular özlerinden bilb-ä utanjak däller» diýip gazap atyna atlanaýardymyka?
+«Indi ýapragyňyzam men tapyp bermelimi?»
+Belki şondandyr Sahy agaň «kararly daglarynyň» gulagyma gelip durany.
+Käsäni eline alandan ýüregi jigläp gitdi.
+Gahrymanymyz gapylary näçe görkezmäge çalyşsa-da hemmäň ünsüni çekmegi başarmady.
+Ajalyň özünden gelşi gorkunçmyka?
+Emma boýun alaýyn, käte göwnüme munda biparhlyk, doňýüreklik bar ýalam görerdim.
+Gahrymanymyzyň ýanyna baryp gapyny görmek barada pikir hem etmedi.
+Bir gezek Köşiň gaýrasyndaky «Ors öwülýäsi» diýilýän ýere gitdik.
+Siz şeýle üýtgeşik arzuwa garaşansyňyz.
+Onuň özüne gahary gelýärmi ýa-da bu gutulgusyz soraga jany ýanýarmy düşünmersiň.
+Biraz törde bolsa has täze gapylar gördi.
+Her kim ör turup oňa salam berer.
+Gala gabalyp, uruş başlanaly bäri-hä Orazyň ýüregine hasam parahatlyk gelipdi.
+Hakykatdanam ýagşylyk Ýaradanyň işi, ynsan diňe sebäpkär.
+Sebäbi biziň joşup-joşup ýazasymyz gelýärdi.
+Hatda gorkam tanadanok.
+Duşmanyň gelşi gazapdy.
+Hekaýa, goşgy, powest, ssenariý… diýen ýaly zatlaram şol dostumyň saçlaryny ýatladýar.
+Asyl oňam gözleri meňkiden gowy dal, gyzaryp dur.
+Haljan gözüni ýumdy.
+Kim daga çykýar, kim çöle, kim düze.
+Emma çagajygyň süýdüň geljegine bolan ynanjyny, bu babatdaky bilişini tejribe bilen düşündirip bolmaýar.
+«Ömür» diýleni ilki birhili, soň başga hili okaýan ekeniň.
+Salam, gowumy ýagdaýlaryňyz?
+Bilýänsiňiz, Ybraýym Edhem hökümdarlygyny taşlap, sopuçylyga ýüz urýar.
+Muny kakam dagyň döwri başaranokdy.
+Bilýän kakamam bu edenine köp ökünendir.
+Ýaşadym. Ýaşabam ölerin.
+Beýige galdygyňça şemal köpelýär, howa sowaýar.
+Iliň gürrüňem üstünedir.
+Gala ýetip bilmejegine gözi ýeten goşun yza çekilmäge başlady.
+Edebiýatda, kino sungatynda-da ýasama edilen işleriň ömri jyzlanyňky ýaly.
+Halk mollasyny özünden artykmaç saýýan bolsa – bu beýle däl diýip bilermiň?!
+Telefon bolsa hezil – ol çagyrylmadyk myhman däl.
+Onuň täsinliginden töweregem üýtgeşik geýnen ýaly görünýär.
+Durup bilmedi, biriniň bahasyny sorady.
+Gaýdybam, gelinler garryň gabyna hapalaryny dökmäni goýupdyrlar.
+Iki duralgadan soň üç sany kör mündi.
+Nämäniň kemdigini tapmak başardypmydy?
+Tä Hippasus onuň elinde sapak alýança.
+Elbetde töweregimdäki adamlaryň aglaba bölegi meni bu jenaýata höweslendirdiler.
+Gapyny kakman girme - diýip içeriden bir garry ýaşulynyň sesi eşdildi.
+Biz bu barada pikir edýäsmi?
+Nijeme wakalara şaýat bolan garly başydyr?
+Soň ol suratkeşlik bilen gyzyklanyp ugrapdyr.
+Hatda gözüňizem daňdylar, diliňiz hakykaty aýdyp bilýärmi?
+Baý adamlar böwürsleni ýam-man gowy görýäler.
+Batyr aljyraňlylyga düşen duşman aýňalyp ýetişmänkä ýene aty yzyna – gala sürdi.
+Kämillik derejesine ýeten gözelligi ylym näçe össe-de üýtgedip bilmeýär.
+Has kislotaly suwda kömürturşynyň umman garyna ýelmeşmegi kynlaşýar.
+Kinesizlik. Kinetiki energiýadan soňky kinesizlik.
+Murgap derýasy ululygy we ykdysady taýdan ähmiýeti boýunça Türkmenistanda ikinji orunda durýar.
+Hawa adamzady ägirt ösüşleriň bosagasyna elten Newtonyň formulasy kiçijek bir elektrony düşündirip bilenokdy.
+Size ýokary okuw jaýyna girmäge kömek etjek käbir maslahatlary hödürleýäris.
+Wagt islendik iş üçin gerekli bolup durýan ilkinji guraldyr.
+Adamlaryň arasynda-da az gepli, agras adamlara mydama gözüm giderdi.
+Altyn gatnaşyk Pifagoryň iň söýgüli sanydy, ýöne ol hem irrasionallygy bilen Hippasusyň tarabyny çaldy.
+Uly bir köşgüň derwezesiniň üstünden bardy.
+Şonda «Haýwan bolup ýaradylan bolsam bolmaýarmy» diýip nalamaly etmesin-dä…
+Egilip olary diňlemekçi boldy.
+Birahatlyga seretseňä şu boşlugam rakdan kem däl ýaly.
+Hatda alymlaryň arasynda: «Bularyň haýsysy Jelaletdin Rumyka?» diýenlerem tapylýar.
+O wagtlaram obalara traktor gelen wagtlary.
+Garasyz ak, ajysyz süýji, gysgasyz uzyn, ýakynsyz uzak, kiçisiz uly bilinmeýär.
+Ygtybarlylykdan habar berýän yzygiderliligiň şeýle güýji bar.
+Gözleýän adam bir zatlary tapjakdygy barada umydy barlygy sebäpli gözleýändir şeýle dälmi?!
+Onuň öz eden ýagşylygyndan lezzet almaga haky bar.
+Ynha, bir goja gelýändir, agras ädimläp.
+Meniň adym Yslam.
+Birden onuň gözüne töweregi – Gökdepe topragy şeýle eziz göründi.
+Dagy bolmasa ony ýene bir göresim gelýär.
+Fotik zonada ýaşaýan fitoplanktonlar diýilýän jandarjyklar bar.
+Ýazmak menden öýkelemese, maňa ýazmakdan öýkelemek, elbetde, aýyp.
+Üç hyrly yzyny üzmän diýen ýaly boşaýardy.
+Bizi hem ýaşadyp hem öldürýän zat diňe bir kislorod däl, maksadymyzam şeýle.
+Daýym sesini çykarman çykyp gidipdir.
+Ýadyma düşýär, «Gurruk guýyny» ýazamda şeýle duýgy bolanam bolsa, beýle agyr däldi.
+Sende bokurdagyň ölçeginden has uly, ýuwdup bolmaýan utanç duýgusy bolmaly.
+Eýeçilik, degişlilik duýgulary adamyň özüni gowy duýmagyna getirýär.
+Däri dokuzynjy asyrda Daoistler tarapyndan melhem ýasamak niýeti bilen oýlap tapylýar.
+Aslynda, waka bolup waka-da däl, bir ýat oba myhman boldum.
+Bize hakykat gerek.
+Ýitiren sözlerimiziň, däpdessurlarymyzyň «gonamçylgyndanam» nädip çykyp bolar.
+Ýeke ýürek ýalňyz özi özbaşyna beýle gürsüldäp urarmy?
+Ýaşadyp öldürjekdigiň üçin Saňa şükür edýän.
+Tamdyryň gyzgynam entek gitmändir.
+Ýöne bu duýgy birden bolup geçenok.
+Ýoldaşlarymyň biri näçe gündir namaza başlasam diýýär-de ýaýdanyp ýör.
+Atlanmasyna atlandam welin dogry taraba çapyp oňarmadyk wagty oňaranyndan kän boldy.
+Birdenem «Näme joşa düşüp sen?» diýip özüne jany ýanýar.
+Gowsunam gözläp ýörme, arzanragam bolýa.
+Nurum sakga durdy.
+Ynsan haýwan däl ahyryn, damagynyň çalynjagyny bilse-de arkaýyn ideklenip barar ýaly.
+Ýylanyň ýigreneni narpyz olam hininiň agzynda bitermiş diýleni.
+Pahyryň şeýle eli süýjüdi.
+Gün şöhlesi mundan beter aşak gidip bilenok.
+Indi kesel bilen tanyşan bolsak hekaýaly ýere geleli.
+Geliň onda rak bilen tanyşalyň.
+Beýle adamlar ýaranyň barlygyna seretmän diňe agyrydan jöwrenmekden derman tapjak bolýarlar.
+Pifagora düşünmek Hippasusa düşünmek üçin juda möhüm.
+Emma matalaryň içinden, çeper barmaklaryň erki bilen, ýüzüp barşyna syn etseň, oňa gözüň gidýär.
+Oraz ardynjyrady-da işigi açdy.
+Reňkler hakynda bir ýazgyny okanymdan soň, birhili olar aklymdan gitmedi.
+Şolardan mahrum däldigimize şükür edeliň.
+Şeýle-de özümi tamakinçilik zynjyryna bagly ýaly duýýaryn.
+Ýüregimiziň, böwregimiziň, öýkenimiziň we beýleki hemme organlarymyzyň ululygy genlerimiz tarapyndan kontrol edilýär.
+Ýöne elim baranok.
+Bizde «musulman» diýen adyň gadyry galmady.
+Hernä kino diýip bir gyzykly zat bar, şoňa gyzygan bolýan.
+Bu daşlar şuwagt umman zemininiň üç milliard kilometr kwadrat meýdanyny tutýar.
+Bu ýagdaý ummanlarda hem kän bir tapawutly däl.
+Jaň edýän aýalydy.
+Belki, Bredberi onuň ýasyny tutany üçin ýokarky setirleri ýazandyr?!
+Käşgä boşlugy hem pyçak bilen kesip aýryp bolýan bolsady.
+Aslynda, köp duş gelinýänem şu daşyndan agzybir görünýän, aslynda welin, agzala ýaşaýyşmyka?
+Hawa, bar edýän zadym gury şükür.
+Çyn haýa hemişe bihaýadan haýa eder.
+Ýeke ýalňyş sebäpli bütin ömrüňe ökünip ýörmelem bolmagyň mümkin.
+Sebäbi mundan soň ýene öldürmejegime güwa geçip bilemok.
+Bu kesele türkmençilikde garamükür ýa-da singa keseli diýip at berilýär.
+Ol dostuna ýagşylyk etdi ahyryn.
+Soňam gazananja puluny ejesine berýärdi.
+Ertir ýene böwürslen ýygaryn.
+Göwnüme bolmasa, munuňam sebäpkäri ýagşylyk tamasy.
+Ýagyş ýagyp gök gürlese terje kömelekler ýadyňa düşýar.
+Herkimiň maslahat bereni hem şeýledi.
+Hereket azatlygynyň çäklerine azajygam bolsa göz ýetiren bolsak pikir azatlygyna geçip bileris.
+Ine maksatsyzlygyň ýokançlygy şu ýerde başlaýar.
+Ýatan öküze iým ýok.
+Ýa müňlerçe ýyllap bagrynda magma gaýnatdymyka?
+Soň güle bürenýär.
+Her bir zady diliňe alyp bolmaýar ahyryn.
+Gelneje ýaman mylaýym, mähirli ýylgyrýardy.
+«Süýde siňe seretjek» bolamok.
+Ýetmeli ululygyna ýeteninden soň öýjüklerimiziň köpelmeginiň öňüne geçilýär.
+Depäň gardan, buzdan dolýar.
+Diýeli amanlyga bolan mätäçlik ýok.
+Bu hekaýamyzda iki sany James bar.
+Beýle uly boşluga em boljak gözlegim nämekä?
+Aslynda, ýigrimi-ýigrimiki ýaşlaryndaky Oraz üçin dünýede düşnüksiz zat ýokdy.
+Başga birini gowja ýepbekläp öz sowatlylygymyzy, ýiti zehinimizi, talantymyzy görkezmäge çalyşýardyk.
+Ertir daň agarar, Nurumyň garaşýany üçin daň agarar.
+Onuň diňe gözleri görüpdi, ýüregem kabul edipdi.
+Ol adam «Bolýar» diýip boýun alar welin, sen hasam özüňi müýnli duýarsyň.
+Onuň düzýän käbir wakalarynyň oýlanyp aňyrsyna çykyp bolanok.
+Ýöne adamlaryň gezip ýörşi dogry zat tapana meňzänok.
+Ony gömüp bolmaýar.
+Iňlän bir-iki günlikde çigininden ýaralanan dosty Haljandy.
+Bir sözi ýitirmegimiz bilen biziň gaty köp zatlary ýitirýändigimizi aýtjak boldum.
+Şonuň üçin rejissýoram horlan zat artistlerdäki ýasamalygy aýyrmak boldy.
+Ekzýuperi «Çagalygymyň dünýesinden gelýän» diýýär.
+Men ýüzüme urulan ýaly boldum.
+Hereket edýän hemme agzalaryňyzy çäklendirenlerinde pikiriňiz dogryny gözläp bilermi?
+Bu jogap köplere melhem.
+Oňa çenli bulgar burç salar ýaly pakedem tapyldy.
+Hekaýa, powest ýazsaň, birhili ýarasy ýeňil ýaly.
+Edil doly goşulmasamam, häzir üme düşünýäne duş gelmegiň gitdigiçe kynlaşyp barýandygyny boýun alýan.
+Böwürslenlerini satan Nurum ejesi bilen eýýäm öýlerine ýetip barýadylar.
+Ahyry ol uludan demini aldy.
+Guşak bilen ýenjilmek däl, gaty ses bilen üstüme gygyrylanynam kän bilemok.
+Käte adam özüne gowy diýdirjek bolubam ýagşylyk edip bilýär.
+Söýgüň reňki – hiç gandyrmaýar.
+Haýsy gapyny nähili kakmalydygymyza üns bermelidirs.
+Ahyry hatary gowy seýreklän duşman ýene yzyna serpikdi.
+Ol özüniň ýönekeýligi, kämilligi bilen haýran edýär.
+Olam seni ýalançy etmez – bitirer.
+Gün şöhlesiniň umman içre ýetip bilýän bölegine fotik zona diýilýär.
+Şu iki sypat bolmadyga derdinmek howpludyr.
+Ädimleriňiziň näçesini bagtyň näçesini gamyň ugrunda ätdiňiz.
+Birden öz ýygyrdymdan utandym, gizläsim geldi.
+Ol indi känbir siňňitli nyşana alyp oturman mäşäni gysgysmaga gyssanýardy.
+Dünýäň diregi ýagşylykdyr öýdýärdim.
+Seredip otursam seni öldüren her sekundym senem meni ölüme ýakynlaşdyrýan ekeniň.
+Şu iki soraga jogap bermän kelläňe gelenini ýazýan wagtyň ýaşlygyň, höwesjeňligiň bilen geçip gidýär.
+Öldürip doýar ýaly däldi.
+Saklabilmedik bir iki damjamam süpürdim.
+Eger oňa atgulak daňylaýsa, ilki özüni günäkärlejekdi, oňa atgulak daňdyrjak däldi.
+Bir öýe sygarmykak diýişenem bolupdy.
+Hiç zatda many galmady.
+Edil böwürsleniň tikeneriniň eline ýara salanda çalaja gynanyşy ýaly...
+Iň bolmanda indiki geljek ýyllary öldürmejek bolaryn.
+Aslynda onuň tapawudam, belki, ýok bolsa ýokdur.
+Olar ýaly ýürekden ýylgyryp bilmeýänime gussa batyp otyr ekenim.
+Töweregimdäki düzlükleri günäkärläp bolsam ösüp başlarynda menem.
+Diýmek tama yhlas bilen, sabyr bilen bezeleninde doýum has süýji bolýar.
+Nurumyň ejesi sesini çykarman içerik girdi.
+Ýogsa men mollada däl, müjewirem.
+Elmydam kakamyň meni, meniň kakamy gowy görşünden has kän gowy görýändigini duýýardym.
+Seniň adyň näme?
+Aslynda seretmese-de düşnüklidi.
+Otagyň dört diwaryna sygaňok.
+Adamlar özleriçe kimiň ölüp kimiň ýaşajakdygyna karar bermekleri hem ahmal.
+Bu gün bolsa ol şeýle-de ir turmalydy.
+Gara ýere ýazylyp gitdi-de gaýdyp turmady.
+Pandemiýada ýetmezçilik ýagdaýynda kislorodyň ilki kime berilmelidigi jedelleşilende şuňa meňzeş bir ahwal görüpdik ahyry.
+Şeýle bolmasady urşulmazdy.
+Dagy bolmanda uçarman bolmagy arzuw eden bolsam.
+Güýjüň ugrukdurylmagy hemişe beýle haýal bolup geçenok elbetde.
+Hany onda wakanyň nähili bolup geçenine seredeliň.
+Belki, ol seň elmydam göwnüň küýseýän çyn dostuňdyr?
+Ýaşaýyşyň ýekeje sekundynyňam ahmyryny çekmezlik üçin, ölümi ýekeje sekunt hem hasapdan çykarmaly däl.
+Halja dostum, şehit.
+Awtobusyň yza bakýan oturgujynda oturanlary üçin bize tarap görnüp durdylar.
+Ejizligi ýeňip güýje ýetip bilmek juda möhüm.
+Bu degişme äheňde pikirlendiriji soragyň awtoryny tapmadym.
+Hajat - Zerurlyk, gerek zat, talap, isleg mätäçlik.
+Bagt - Doly suratda we ýokary derejede kanagatlanma duýgusy hem-de kanagatlandyryjy ýagdaý.
+Ýa gynançlaryňyzyň hemmesi bagtyň ugrunda ýetilenmi?
+Ussatlyk bilen, gep oýnadyp, açan ýaly etseňem açmanam bolýar.
+«Okuwa girjek bolsaň, haýsy käri saýlamaly?»
+Hawa, bary düşnükli.
+Sary ýaryny kabul etmän ýaşyl ýaşaýyşy wasp etmek bolmaz, etjegiňem waspy kem bolar.
+Ölüm diriligiň içine girip gitdi, dirilik ölümiň, ak gara siňdi, gara aga.
+Kynyrak diýýän sebäbi belli bir derejede çäklendirilmegi mümkin.
+Şonda şertlerden zeýrenýänlerimiz ýadyma düşüp gitdi.
+«Döküber gelin, özümjik yzyňy ýygnaşdyraryn» diýmek üçin nähili adamkärçilik gerek.
+Onda öwgi, şöhrat gowy zatmy?
+Emma hiç ýerden böwürslen tapmady.
+Mydam bir kararly daglaryň, agras ädimläp gelýän paýhasly türkmen ýaşulysynyň başyna dönseň.
+Olaryň ýanlaryna golaýlaşdygyça adamlaryň syçan hini ýaly deşikleri diňläp ýatandyklaryny gördi.
+Üstleri tertiplije, eşikleri arassaja we ütüklijedi.
+Ussat sazanda Çary suwçyny jaýlap geldik.
+Emma boýun almaly, ýazmagy kär edindiňmi, näçe kyn düşse-de, ýüregiňi açmaga boýun bolmaly.
+Onuň üçin ähli zadyň bir tarapy bardy – olam öňüdi.
+Men näme etmeli?
+Ölümi ýatlamaly, etjek goýjak zatlaryňy täzeden gözden geçirmeli.
+Olar ekizler ýaly biri-birine meňzeş bolmasalaram, mydama bile gezýäler.
+Şonuň üçin, birhili ssenariçiniň jogapkärçiligi has uly ýaly.
+Daýym bizi gowy görerdi.
+Aslynda diňe ölüm hakda diýip ony pessimist görkezmek hem rehimsizlikden başga zat däl.
+Bu ýagdaý aslynda durmuşda-da şeýle.
+Käbir uly meseleler üçin, kiçiräk zatlary gurban etmeli bolýar.
+Ahyry nälaç «Haljan! Namazyň geçýä» diýdi.
+Emma ol günleriň hersi bir aýa, bary birleşibem uzyn tükeniksiz ýyla süýnene meňzeýärdi.
+Ajalyň ýetmese ölüm ýokmudyr?
+Menem hakykatdanam özümiň sada düşünşimden utanypdym.
+Soňam şeýlebir mähirli ýylgyrýalar.
+Ejelerem tamany ödedi.
+Olara iýmitleri nädip ýetirilýär?
+Garaz boýun alyp başlamazdan ozal bu jenaýatyň ýükini paýlaşmasam bolanok.
+Biri-birleriniň gulaklaryna golaýlaşyp birzatjyklar aýdýalar.
+Gaty-gaýrym sözi ýakynyňdan eşitmek has agyr degendir.
+Däri, keçe, demir çybyk, gülle, keçe, ýene demir çybyk...
+Mekdep tamamlandy, indi nirä?
+Hippasus aýdyň subut eden hem bolsa irrasional sanlar ýyllar boýy kabul edilmedi.
+Kakasy Nurumyň ýeňsesine çalyp goýberdi.
+Haram nejis kapyrlar...
+Akyly ýerinde, nepesi durudy.
+Biz şu düşünje bilen janymyzy ýaka-ýaka saçymyzy agardyp ýörüs dälmi?
+O seni gowy görýär-ä.
+Ol saňa «Bu-la puç!» diýmeýär, eger özüňözüňi puçlamasaň.
+Hawa, bu-da bir ýol.
+Ýa-da dostuň saňa bir ýagşylyk eder.
+Nazar şyh bu gezek ogluny goldapdyr.
+Gün guşluk wagtlarydy.
+Ýagşylykdaky ýagtylygy görmek üçin ýagtylykdaky ýagşylyk bol.
+«Durmuş garalama däl, ony täzeden ýazyp bolmaýar» diýen akylam depderçeleriň birine ýazypdyň.
+Geň ýeri, ömrüňe soňky düşünşiňem ilki düşünşiňden gaty daş bolmaýar.
+«Käbä» diýip jogap beripdir.
+Dirileriň arasynda ýaňky sanan adamlarym ýaly adamlar ýokdy.
+Şol gün Oraz mergeniň nikasy gyýyldy.
+Şol günem goş-kötelini alyp goňşy oba göçüpdir.
+Datsadyk, çal başymyzy ugrunda pida etsedik…
+Derwezeden geçip köşgüň howlusyna girdi.
+Belkem soňa-baka öwrenmeli zatlarymy ýalňyş saýlap başlandyryn, bilemok.
+Görşüňiz ýaly kimdigimizi görkezmek üçin eýelik-degişlilik baglarymyzy ulanýarys.
+Hiç bir adamynyň bu durmuşa ýüz göterim meňzeş garamak mümkinçiligi ýok.
+Duşman top okundan soň pyýada goşuny bilen hüjüme geçýärdi.
+Töwerek, ýöne, böwürslen bolup ýatyr.
+Birinji gezek dogany ony käkilige, awa äkidipdi.
+Gelnejäni mähirli ýylgyrdýan zat ýüregi.
+Gapylaryň hersinden bir jyklap gördi.
+Gussam hasam artdy, kemsindim.
+Adym, watanym, kärim, dinim, maşgalam hatda duşmanym.
+Mümkin bu hakykatdanam şeýledir.
+Ahala belli Oraz mergene kömekçi edilip her öňýeten oglan bellenmeýär.
+Beýle gözellige – häsiýetiň gözelligine nädip ýetilýärkä?
+Belkem özünden has ussat synçynyň bardygyny kabul etmek agyr gelipdi.
+Çöldäki çägeliklerde daşlardan ýa-da öňki ýaşap geçen jandarlaryň galyndylaryndan gelýän minerallar saklanýar.
+Armany galmadyklaram ölýändiklerine gynanmaýan bolsalar gerek.
+Şügün size mamamyň "hiçkime aýtmagyn" diýip ejeme aýdyp beren syryny gürrüň berjek.
+Oraz elindäki hyrlysyny ýeňil oglana berip, aşak düşüp barýardy.
+Bir gezegem, telewideniýede işleýärkäm hudojnikler hakynda gepleşige alypbaryjy boldum.
+Durmuş bize näçe meňzeşdir öýtsegem üýtgeşik aýdymlary diňledip üýtgeşik hereketlerde tans etdirýär.
+Sen ol ýagtylyga seslenip ýagşylyk talap etmegi başarmaly bolýarsyň.
+Oraz bolsa yzyna öwrülip, hyrlysyna maňlaýyny diräp aşak oturdy.
+Dogrusy, seredeninem bilmeýärdi.
+We tapylanyndan bäri hem ýanyjy güýjüniň bardygy bilinýär.
+Emma ýüregimde dörän ünji menden aýrylmaýar.
+Ana, şol papagyny käte aýyranda höwes bilen onuň saçlaryna serederdim.
+Soň görüp otursam, ol «saryýa» sözüni bilmeýän eken.
+Nurum sesini çykarmady.
+Hemmesiniň günäsinem almaýyn, aralarynda gowy maslahat berenlerem boldy.
+Takyk bilinýäne gözlerini ýumýanlar bolsa ömür bilinmeýänlerden gorkup gezýärler.
+Töweregimdäki gözlülere göz aýladym.
+Onuň sebäbinem salgyt ýygnaýan bolmasadyň, sowgat berilmezdi diýen manyda düşündiripdir.
+Onuň meşhur portreti bardyr.
+"Meniň azatlygym, seniň azatlygyň başlanýan ýerinde gutarýar." sözüni eşiden bolsaňyz gerek.
+Hiç kim ony saklabam bilmedi.
+Ýöne ötünç soramak ýüzsüzlik ýaly gelýär.
+Iki sany ýigidekçe-de hersi bir ýaragy okdan dolduryp, mergene uzatmaga taýýar bolup dur.
+Ol alňasagam, howsalalam däldi.
+Maksadyna ynanan we baglanan adam bu ýolda nämeleri pida etmelidigini, nämelere çydamalydygyny bilýär.
+Olam «Hawa» diýip hezil ederdi hem ylgardy ejesiniň ýanyna özüniň gara kündükdenem akdygyny buşlamaga.
+Edil barmagyňy ýeke-ýeke sograryn.
+Oraz nämä oýananyny bilmedi.
+Pynhan gapylar hem az däldi.
+Indi gezek bedewiňki, ol eýesini oduň içinden alyp çykmaly.
+Ogly Nurum boýunjagazyny içerik uzatdy.
+Aýdyşlaryna görä, daýym Baky Maşak dagy bilen tüýdük çalar eken.
+Men muňa ýok diýemok.
+Eger Hippasusyňky ýalňyş bolsady ony subut edip bilerdi.
+Oýaly-ukuly ýatan ýigitlerem birlän-ikilän örüp ugradylar.
+Onda agzybirlige diňe başymyza bela inende ýetip bolýarmyka?
+Bu gezek irräk çykanymyz üçin awtobusda ýer tapdyrdy.
+Olary içiňe sorasyň gelýär.
+Ýogsa, dost, olaryň eserleriniň näçerägine düşünýärkäk?
+Kaka, men ulalamda bizem baý bolarys gerek?..
+Adam köp halatlarda haçan ýalaňaç bolmagy saýlaýar?
+Ýene bir belläp geçilmeli zat hajat bilen ukybyň arasyndaky baglanşykdyr.
+Suwsadygyňça suwuň, ajykdygyňça iýmitiň tagamy süýjeýär.
+Ýöne bir zat böwrüme sanjy bolup dur.
+«Nähili etsem okyjy gowy kabul eder?»
+Geläýse-de birhili ulumsylygyň ysy gelýän ýaly bolar.
+Nurum ýukajyk selofana salynan böwürslenlerini mazamlady.
+Häzir welin, böwürslenlerem edil bir ýere baglanan merjen däneleri ýaly.
+Sebäbi atmosferada kömürturşy köpeldigiçe umman suwunda ereýän kömürturşy mukdary hem köpelýär.
+Hippasus irrasional sanlaryň bardygyny Pifagoruň söýgüli we mukaddes şekili bolan dörtburçlygyň içinden çykardy.
+Olaryň hatlary, gündelikleri…
+Käteler bir zat eşitseň ýa-da kelläňe bir pikir gelse, derrew ýazasyň gelýär.
+Entägem doly emini tapmak başartmadyk rak keseliniň nämedigini bilýärsiňizmi?
+Ony her kim başarmaýar.
+Onuň pikiriçe hemme sanlar, bütin sanlaryň gatnaşygyndan emele gelen bolmalydy.
+Edebiýatda-da, edil kino sungatyndaky ýaly, ýygşyrmak kyn.
+Adamyň eşigine seredip kimdigi barada çaklamalar edip bilersiňiz.
+Emma sen bialaç: «Bilmedim» diýersiň, egniňi ýygyrarsyň.
+Ol: «Ýagşylyk edýän, ýagşylygy Ýaradan, biz adamlar diňe sebäpkär dälmi näme?» diýdi.
+Diriligim seni öldürdigimçe azalýan eken.
+Diýipdirem, şobada-da Pygamberimiziň aýak basan topraklaryna olam aýak basmak bagtyna gowşupdyr.
+«Daňdan perişdeler gezýärkä oýa bolsaň, köp sogap gazanarsyň, süňňüň ýeňil bor» diýipdi.
+Kollagen sagdyn adam bedeninde iň köp duş gelýän belok.
+Sebäbi bilinmeýäni bilmegiň ýoly bilinýäne has gowy düşünmekden geçýär.
+Ses galaň derwezesiniň öňünde ata çykan, eli ýalaňaç gylyçly ýigitden gelýärdi.
+Tapawutly aslymyz we tejribelerimiz birek-birege düşünmek üçin böwet bolmasyn.
+Ýa-da köp zady Allaň boýnuna dakýas, olaram dakaýmalymyka?
+Hamala öz gaýratyny özüne subut etmek isleýärdi.
+At janawerem eýesine düşüp derwezä tarap süýndi.
+Nämçün, nädip, haçan ýaly soraglara jogap berip bilmesemem ýüregimi birahat edip duranyny anyk bilyarin.
+Arada gürrüň agzybirlik hakynda boldy.
+Ýeser ýerem bu sowalyň jogabyny diňe sen bermeli.
+Ol elindäki saçagy uzatdy. Olam aldy.
+Ine, esasy göreş.
+Ýüpüň soňy başyndan has ýakyn bolsa…
+Onda kararly – sabyrly, çydamly, takatly diýip düşündirilýär.
+Daňdan tur-da böwürslen ýygyp gör şonda bilersiň diýäýmeseň...
+Birdenem çyn gözellik hakynda oýlananyňy duýman galarsyň.
+Olar saňa siňýarem, ýöne doýup, ganyp bolanok.
+«Ýalňyşsam mugallymym ýa-da synpdaş ýoldaşlarymyň biri düzeder» diýjek gümanyňam ýok.
+Mergenler ýerli-ýerden hyrlylaryny alyp, galaň depesine alňasadylar.
+Beýleki hemme jandarlar ýaly bizem ilki başda ýekeje öýjükden emele gelýäris.
+Içimizdäki bu iki ugurly isleg biziň üýtgeşmäni has içgin synlamagymyza sebäp boldy.
+Ýogsa erksiz, akylsyz, duýgusyz bolmaly bolaryn, belkem çyndanam şeýledirin.
+Ölüm bir zat, gorky başga.
+Ýa-da eşigini üýtgedeniň bilen häsiýetiniňem üýtgäp ötägitjekdigine ynanmak kyn.
+Ony islän okaýar, islemedik okanok.
+Indi özüm ýaşululyk ýaşyna ýetdim.
+Diňe onuň şöhraty özüne düşünmeýänlerem baş egdirýär.
+«Şu gün ýalňyş diýeniň, ertir dürs bolubam duruberýär» diýenlerem bolar.
+Maksadyň häzir onuň jümmüşine çümesi gelmedi.
+Käte ýaranjaňrak adamlara-da duş gelýänsiňiz.
+Ýokary çykdygyňça jandarlar azalýar, ýalňyzlaşýaň.
+Gahrymanymyz bolsa köşgüň syryny aňyp ugran ýaly has töre tarap ýöredi.
+Oglanlar haýdap tüpeňe ok sürýärdiler.
+Aslynda bu döwletde maýyplaryň köpüsi hatda garybrak adamlardan sagdynlaram gedaýçylygy saýlaýar.
+Senem şu beýikligiňe töweregiňdäkileri günäkärläp, «bulara ösenok» diýip zeýrenip ýetdiňmikäň?
+Kollagen bolmadyk adamlar ýokarda agzalan symptomlary görkezip başlaýar we gitdikçe halsyzlaşýar.
+Olar batyryň jesedini alyp yzlaryna dolandylar.
+Ol özüniň göni garagyna garady.
+Senden näçe ötünç sorasam az.
+Gysgançlyk edýän diýsem ýalançy, ýöne näme üçindir ýazmasamam ullakan gynanyp gezemok.
+Hakykatdanam Şyh gowy hudojnikdi.
+Dört örüm gara saçlar.
+Çagalygyň dünýäsinden ululygyň dünýäsine.
+Olar hatda dünýeden ötselerem nur saçyp duran ýaly…
+Şol kino-da gülkünç, ýasama bir zada öwrüldi.
+Ol ýyljyraklap iň soňkuja böwürslenlerini Maksada uzatdy.
+Ýagşylyk etmek aňsat, ýagdaýyň gowy bolsa, ujundan karz diläp gelene bermek kynam däl.
+Şonsuzama ýaşap bolanok.
+Her demde ýaşaýasam, ölýäsem.
+Ýok, özümi pessimist duýamok.
+Bu açyşymyzdan öň adamzat uzak ýola gämi ýolagçylygyna çykmazdan öň ýedi gezek oýlanar eken.
+Gündelik durmuşynda bolýan wakalara olaryň täsir ýetirýänligine ynanypdyrlar.
+Ýaşaýyş ümründen ýaňa ýüpüň ujy görünmeýän bolsa.
+Umman gary bu uzak ýolagçylyga çykan wagty elleri boş gitmeýärler.
+Duşmana dowul saldyň.
+Birahat etmeseň şat bolaryn.
+Yza çekmejek bolup aklyny çüýredip taşlan adamlara ha sözümem ýok.
+Oraz yzly-yzyna ýaragyny çalyşýardy.
+Maksatly adamlara gelişýän zat bolsa beýle adamlara üns bermän çözgütleriň gözleginde zähmet çekmekdir.
+Akdanam doýup bileňok, mawudanam, gyrmyzydanam, sarydanam, ýaşyldanam…
+Görşüň ýaly, çykalga-da tapamok.
+Nurumam ertir daňyň atjagyna ynanyp uka gitdi.
+Şöhläniň we himikatlaryň görnüşi tiz köpelýän öýjükleri öldürmek maksady bilen sazlanandyr.
+Emma Maksadyň ony öçürmäge gaýraty çatmady.
+Ölümi bilmeýänler nirden bilsin ýaşaýşy?
+Emma şonda-da, özümi gözleýän zadyny ýitiren ýerinden gözlemeýän adama meňzetdim.
+Hiç kim bilen işiň bolmasa, «edeniňi et, han ogul» diýseň – o-da bolýar.
+Epesli wagt şeýle-de boldy.
+Oraz hälki çörek alyp gaýdan öýüniň alkymyna geldi.
+Ol saman tapsa ýapyşjak, delil tapsa bukuljak bolar.
+Mergen ýüreginiň çuňluklaryndan gaýdan bu kesgin, ýowuz soraga sowukganlylyk bilen «Hawa» diýenini duýman galdy.
+«Aý ýok bular pytrap gaçyp ýatyra» diýip ösmekden dändiňmi senem?
+Emma daglary sabyr etjek, çydajak bolýan görnüşde göz öňüňe getirmek kyn.
+Onsoň bu gutulgysyzlykdan nädip halas bolmaly?
+Ara daşlaşdygyça az görüşersiň, az görüşdigiňçe-de az ýatlarsyň.
+Ýeke atly top oklarynyň çykýan ýerine, duşmanyň çadyrlaryna tarap at goýdy.
+Men baňkalary ýuwuşdyryp otyryn.
+Elini beýleräkde ýatan käsä uzatdy.
+Özüni atjak bolýarlarmy?
+Jemgyýet nähili arassa bolardy şeýle dälmi?
+Adamlary biri-birine baglaýanyň, gatnaşdyrýanyň, uly bir jemgyýeti döredýäniň ýagşylykdygyna ynanýardym.
+Onuň turup dolan Aýy synlasy geldi.
+«Döküber gelin...» sözleriň aňyrsyndaky agyny, yzany duýmaga çalyşdygyňça iniň tikenekleýär.
+Alla janlarym, men-ä kelebimiň ujuny ýitirdim.
+Aklyňa dürli kärler, telim hünär gelip geçer.
+Aram-aram oturup başy garly daglara seredýäň.
+Hatda kähalatlar kükregimem doldurup duran ýaly.
+Birden jygyldap hammamyň gapysy açyldy.
+Seniň bilen asmana çykmana taýýar däl daşlaram pytrap gaçandyr.
+Emma ýene-de seniň hyýal edişiň ýaly bolmaz.
+Ýaş işgärleriň birem muny «yza», ýagny yza gitmek, götünjeklemek manysynda okapdy.
+Geliň onda bu gezek ýalňyzlyk barada pikir ýöredeliň.
+Mundan çen tutsaň, agzalalyk atylan ok ýaly bir zat, onuň öňünden sowulyp bolmaýar.
+Üçünji halka bolan kanagat-doýum halkasy bu soňsuzlyk bilen içgin bagly.
+"Myş-Myş" diýip ses geldi.
+Ýöne sazlaşykda ýaşamak üçin ol adamlaryň gözýetimine girýän zatlary bilmek we hasaba almak gerek.
+Ýöne men hatda häzire çenli hem goşgy ýazýaryn diýip özüme kabul etdirip bilemok.
+Soňsuz ejizligi soňly zatlaryň gözleginde doýurmak elbetde mümkin däl.
+Menem ogullarymyň bilýänini bilemok.
+Kim bilýär, pikiriň durlanar, gözüň ýiteler, maksadyň aýdyňlaşar.
+Ana, şoň ters ýüzi bolup geçýär.
+Ol dert götermez, özi dertdir.
+Bir gün mamam bilen ejem otyrkalar Nyýazow barada gürrüň açylýar.
+Ejem geň galýa, sebäbi mamam ýetim däl.
+Şol bada-da bir balyk iňňäni agzyna alyp, yzyna, Ybraýyma getirip berýär.
+Iňňe bolmasady bu çeper gaýmalar nädip dörärdi?!
+«Elime düşäýseň bolýar» diýip aňtap ýöräýjek ýaly.
+O meni çalaja urd-a.
+Munça zady tapamsoň...
+Ýöne köp kişiniň ýüzünde bu yzanyň agyrlygyny görýän.
+Ol oglunyň basyrganyp «Alla jan!» diýmesine tisginip gitdi.
+Bolasym gelen adam bolmagy başarmadym.
+Garry mamam çagalaryny eklemek üçin traktor sürmäni öwrenýär.
+Bazar adamlardan ýaňa hyň berýärdi.
+Ýöne nähilem bolsa, seniň ýumuşňy bitirmek üçin, biraz kynçylygy ýeňmelidir.
+Şoň üçinem sekuntma-sekunt, minutma-minut, her sagat, her gün azajykdan öldürmegi saýladym.
+Pikir nädip durlanýar?
+Bu jaýlarda "myş-myş" hinleri eýwandaka görä azyrakdy.
+Ertir irden sagat sekizde işe gitmeli.
+Bu gün howa gaty sowuk, ýyly geýin.
+Dükandan bir çörek we iki litr süýt aldym.
+Awtobus näçe minutdan geler?
+Men uniwersitete pyýada gidýärin.
+Kakam her gün irden çaý içýär.
+Ejem nahar bişirýär, öý tutuş ysly.
+Agşam dostlarym bilen futbol oýnadyk.
+Telefonymyň zarýady gutardy.
+Bu kitaby kitaphanadan aldym.
+Ýagyş ýagýar, saýawanyňy almagy unutma.
+Sen haçan öýe gaýdyp gelersiň?
+Bazarda miweler bu hepde arzanlady.
+Bir kilogram almanyň bahasy näçe?
+Meniň uýam mekdepde mugallym bolup işleýär.
+Taksi çagyralymy ýa-da awtobusa münelimi?
+Ýolda köp maşyn bar, biraz gijä galaryn.
+Synag ertir sagat dokuzda başlanýar.
+Mugallym öý işini barlady.
+Biz tomus kanikulynda obamyza gitdik.
+Atam bilen enem obada ýaşaýar.
+Gyşda bu ýerde gar köp ýagýar.
+Irden gün dogdy, asman açyk.
+Şu gün ýel güýçli öwüsýär.
+Hepdäniň ahyrynda dynç alarys.
+Duşenbe güni ýygnak bolar.
+Sagat näçe boldy?
+Häzir sagat ikiden on bäş minut geçdi.
+Agam ýigrimi bäş ýaşynda öýlendi.
+Biziň synpymyzda otuz okuwçy bar.
+Bu jaý dokuz gatly.
+Kwartiramyz bäşinji gatda ýerleşýär.
+Lift işlemeýär, basgançakdan çykmaly.
+Gapyny ýapmagy ýatdan çykarma.
+Çaý demläýinmi?
+Gök çaý içesiň gelýärmi ýa-da gara çaý?
+Saçak başyna geçiň, nahar sowaýar.
+Palaw bu gün aýratyn tagamly bolupdyr.
+Dograma köplenç toýlarda we sadakalarda taýýarlanýar.
+Bu restoranda nahar tagamly, ýöne gymmat.
+Hasaby getirip bilersiňizmi?
+Kartdan tölemek mümkinmi?
+Nagt pulum ýok, kart bilen töläýin.
+Bu köýnegiň başga reňki barmy?
+Maňa biraz ulurak ölçeg gerek.
+Arzanladyş haçana çenli dowam eder?
+Sargydyňyz iki günden eltiler.
+Haryt gowşuryldy, barlap görüň.
+Hyzmatymyzdan peýdalanandygyňyz üçin sag boluň.
+Dükanymyz her gün sagat dokuzdan ýigrimi bire çenli işleýär.
+Jaň edeniňiz üçin sag boluň, operator ýakyn wagtda jogap berer.
+Haýyş edýäris, biraz garaşyň.
+Siziň jaňyňyz biziň üçin möhüm.
+Hasabyňyza girmek üçin açar sözüňizi giriziň.
+Täze habarlary internet sahypamyzda okap bilersiňiz.
+Programmany telefonyňyza ýükläň.
+Kompýuterim ýene-de haýal işleýär.
+Internet birden kesildi.
+Wideony soňrak tomaşa ederin.
+Bu aýdym meniň iň halaýan aýdymym.
+Kino sagat ýedide başlanar, gijä galma.
+Hepdede üç gezek sport bilen meşgullanýaryn.
+Irden ylgamak saglyga peýdaly.
+Günde köp suw içmek gerek.
+Kellem agyrýar, öýde derman barmy?
+Lukmana ýazylmak isleýärin.
+Dişlerimi günde iki gezek ýuwýaryn.
+Çagalar howluda oýnaýarlar.
+Kiçijik gyz surat çekmegi gowy görýär.
+Goňşymyzyň ogly şu ýyl ilkinji gezek mekdebe gitdi.
+Goňşularymyz gaty mähirli adamlar.
+Myhmanlar agşam gelerler.
+Öýümizi arassaladyk.
+Penjiräni açsana, otag gaty yssy.
+Gülleri suwarmagy unutma.
+Pişik diwanyň üstünde ýatyr.
+It gapynyň öňünde garaşýar.
+Ertir irden bazara gitmeli.
+Hormatly ýolagçylar, awtobus soňky duralga geldi.
+Indiki duralga şäher merkezi.
+Ýol kireýi näçe?
+Biletimi ýitirdim.
+Uçar gijä galýar diýip yglan etdiler.
+Otly sagat on ikide ugraýar.
+Howa menziline nädip gidip bolar?
+Myhmanhanada boş otag barmy?
+Bize iki adamlyk otag gerek.
+Bu ýerden iň ýakyn dermanhana nirede?
+Göni gidiň, ikinji çatrykdan saga öwrüliň.
+Bu ýerden ol ýere ýarym sagat töweregi ýol.
+Bu şäheri ilkinji gezek görýärin.
+Aşgabat ak mermerli binalary bilen tanalýar.
+Türkmenistanda tomus gaty yssy bolýar.
+Garagum çölünde gije sowuk bolýar.
+Amyderýa Türkmenistanyň iň uly derýasy.
+Köpetdag Aşgabadyň günortasynda ýerleşýär.
+Ahalteke bedewi dünýäde meşhur.
+Türkmen halysy el bilen dokalýar.
+Bir halyny dokamak üçin birnäçe aý gerek bolýar.
+Magtymguly türkmen halkynyň beýik şahyry.
+Bu ýyl hasyl bol boldy.
+Daýhanlar pagta ýygýarlar.
+Ýekşenbe güni maşgalamyz bilen myhmançylyga gitdik.
+Toý indiki hepdede bolar.
+Gutlaýaryn, bagtly boluň!
+Doglan günüň bilen!
+Täze ýylyňyz gutly bolsun!
+Ýoluňyz ak bolsun!
+Kömegiňiz üçin gaty minnetdar.
+Bagyşlaň, men size düşünmedim.
+Gaýtadan aýdyp bilersiňizmi?
+Haýyş edýärin, biraz haýalrak gürläň.
+Siz rus dilini bilýärsiňizmi?
+Men türkmen, rus we iňlis dillerinde gürleýärin.
+Adyňyz näme?
+Tanyşanyma şat.
+Nireden gelýärsiňiz?
+Siz kim bolup işleýärsiňiz?
+Men hasapçy bolup işleýärin.
+Işim agşam sagat altyda gutarýar.
+Ertir dynç güni, işe gitmeli däl.
+Başlyk hasabaty anna gününe çenli taýýarlamagy tabşyrdy.
+Ýygnak onlaýn görnüşde geçiriler.
+Hatyňyzy aldyk, size iki günüň dowamynda jogap bereris.
+Arzaňyz kabul edildi.
+Resminamalaryňyzy getirmegi unutmaň.
+Pasport we iki surat gerek.
+Kassa sagat birden ikä çenli arakesmede.
+Nobat uzyn, köp garaşmaly bolar.
+Siziň nobatyňyz ýetdi.
+Okuw ýyly birinji sentýabrda başlanýar.
+Talyplar sapaga gijä galmaly däl.
+Mugallym täze temany düşündirdi.
+Bu meseläni çözmäge kömek edip bilersiňmi?
+Matematika meniň iň gowy görýän dersim.
+Synagdan bäş baha aldym.
+Diplom işini ýazmak köp wagt alýar.
+Kitaphanada asuda, şonuň üçin ol ýerde okaýaryn.
+Daşary ýurt dilini öwrenmek sabyr talap edýär.
+Her gün on täze söz ýat tutýaryn.
+Şu gün paýtagtda täze mekdep açyldy.
+Mekdep alty ýüz okuwçy üçin niýetlenendir.
+Ertir howa bulutly bolar, ýagyş ýagmagy mümkin.
+Gündiz howa ýigrimi derejä çenli ýylar.
+Gije bolsa howa nol derejä çenli sowar.
+Demirgazykdan güýçli ýel öwser.
+Ýollarda buz bar, sürüjiler seresap boluň.
+Ýangyjyň bahasy bu aý üýtgemedi.
+Täze köpri ýylyň ahyryna çenli gurlup gutarylar.
+Şäherde täze seýilgäh açyldy.
+Sergi bir hepde dowam eder.
+Konsert agşam sagat ýedide başlanýar, giriş mugt.
+Futbol ýaryşynda biziň toparymyz iki-bir hasabynda ýeňdi.
+Ýaryşa elli ýurtdan türgenler gatnaşdy.
+Bu ýyl ýurtda bäş müňden gowrak täze jaý guruldy.
+Iki müň ýigrimi altynjy ýylda köp täzelikler boldy.
+Nomerimi ýazyp al: sekiz, alty, bäş, üç, bir, ýedi.
+Ýarym sagatdan soň jaň ederin.
+Bir minut garaş, häzir gelýärin.
+Näme boldy? Näme üçin gaharlandyň?
+Bu gün özümi gowy duýamok.
+Wah, nähili owadan!
+Bu habar meni gaty begendirdi.
+Ýeri, indi näme etjek?
+Hiç zat bolanok, gaýgy etme.
+Bu gezek seniň haklydygyňy boýun alýaryn.
+Sen dogry aýdýaň, men ýalňyşypdyryn.
+Bu pikir maňa gaty ýarady.
+Wagtymyz az, çaltrak bolmaly.
+Ýuwaşlyk bilen pikir edip görüň.
+Kim birinji geldi?
+Haýsy ýoly saýlajak?
+Näçe adam geler?
+Bu soragyň jogabyny bilýärsiňmi?
+Näme üçin ol jaň etmedi?
+Ol haçan gaýdyp geler?
+Sen meniň bilen gidersiňmi?
+Ýagyş ýagsa, öýde galarys.
+Wagtym bolsa, size kömek ederin.
+Ir turan bir iş bitirer.
+Ilki oýlan, soň söýle.
+Agzybirlik bar ýerde abadançylyk bardyr.
+Bilim iň uly baýlykdyr.
+Kitap okamak adamy akylly edýär.
+Ata-eneňi hormatla.
+Çagalar biziň geljegimiz.
+Her bir başlangyç kyn bolýar.
+Sabyrly bolsaň, maksadyňa ýetersiň.
+Täze iş tapmak aňsat däl.
+Bu taslama üç aýyň dowamynda tamamlanmalydyr.
+Kompaniýamyz müşderilere ýokary hilli hyzmat hödürleýär.
+Biziň bilen habarlaşmak üçin aşakdaky belgä jaň ediň.
+Täze önümimiz indi satuwda.
+Ilkinji sargyt üçin on göterim arzanladyş.`;
+
+const $ = id => document.getElementById(id);
+const SR = 22050;
+let dir = null, wavsDir = null;
+let sentences = [], meta = {}, durs = {}, idx = 0;
+let ctx = null, stream = null, proc = null, chunks = [], recording = false, current = null, previewSrc = null;
+
+function norm(s) { return s.replace(/\s+/g, ' ').trim(); }
+function idOfText(t) { for (const k in meta) if (meta[k] === t) return k; return null; }
+function nextId() { let m = 0; for (const k in meta) if (k[0]==='p') m = Math.max(m, parseInt(k.slice(1), 10) || 0); return 'p' + String(m + 1).padStart(5, '0'); }
+function setMsg(html) { $('msg').innerHTML = html; }
+
+function updateStats() {
+  const done = sentences.filter(s => idOfText(s)).length;
+  const total = Object.values(durs).reduce((a, b) => a + b, 0);
+  $('sDone').textContent = done; $('sTotal').textContent = sentences.length;
+  $('sTime').textContent = fmtTime(total); $('sPct').textContent = Math.min(100, total / 36000 * 100).toFixed(1) + '%';
+}
+function render() {
+  const s = sentences[idx];
+  $('sentence').textContent = s || (dir ? 'Список пуст — добавьте фразы' : 'Выберите папку, чтобы начать');
+  $('posInfo').textContent = sentences.length ? (idx + 1) + ' из ' + sentences.length : '';
+  const done = s && idOfText(s);
+  $('stateTag').textContent = done ? 'уже записана (можно перезаписать)' : 'не записана';
+  $('stateTag').className = 'tag' + (done ? ' done' : '');
+  const ready = !!dir && !!s;
+  $('rec').disabled = !ready; $('prev').disabled = !ready || idx === 0; $('next').disabled = !ready || idx >= sentences.length - 1;
+  $('play').disabled = !current; $('save').disabled = !current;
+  updateStats();
+}
+function gotoFirstUndone() { const i = sentences.findIndex(s => !idOfText(s)); idx = i < 0 ? 0 : i; }
+
+async function readText(handle) { try { return await (await handle.getFile()).text(); } catch (e) { return null; } }
+async function writeFile(parent, name, data) {
+  const fh = await parent.getFileHandle(name, { create: true });
+  const w = await fh.createWritable(); await w.write(data); await w.close();
+}
+
+async function pickFolder() {
+  if (!window.showDirectoryPicker) { setMsg('<span class="bad">Этот браузер не поддерживает выбор папки. Откройте страницу в Chrome или Edge.</span>'); return; }
+  try { dir = await window.showDirectoryPicker({ mode: 'readwrite' }); }
+  catch (e) {
+    if (e.name === 'AbortError') setMsg('<span class="bad">Выбор отменён или папка заблокирована браузером (Загрузки, Рабочий стол, Документы, диск C:). Создайте новую пустую папку внутри них и выберите её.</span>');
+    else setMsg('<span class="bad">Не удалось выбрать папку: ' + e.name + ': ' + e.message + '</span>');
+    return;
+  }
+  try { await pickFolderInner(); }
+  catch (e) { setMsg('<span class="bad">Ошибка доступа к папке: ' + e.name + ': ' + e.message + '. При вопросе браузера нажмите «Изменить файлы» / «Разрешить».</span>'); }
+}
+async function pickFolderInner() {
+  if ((await dir.queryPermission({ mode: 'readwrite' })) !== 'granted') {
+    if ((await dir.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error('нет разрешения на запись');
+  }
+  wavsDir = await dir.getDirectoryHandle('wavs', { create: true });
+  $('folderName').textContent = 'папка: ' + dir.name;
+  let t = await readText(await dir.getFileHandle('metadata.csv', { create: true })); meta = parseMeta(t || '');
+  let st = null; try { st = JSON.parse(await readText(await dir.getFileHandle('stats.json')) || 'null'); } catch (e) {}
+  durs = (st && st.durs) || {};
+  let sl = null; try { sl = await readText(await dir.getFileHandle('sentences.txt')); } catch (e) {}
+  const base = sl && sl.trim() ? sl : STARTER;
+  sentences = base.split(/\r?\n/).map(norm).filter(Boolean);
+  for (const k in meta) if (!sentences.includes(meta[k])) sentences.push(meta[k]);
+  $('list').value = sentences.join('\n');
+  await writeFile(dir, 'sentences.txt', sentences.join('\n') + '\n');
+  gotoFirstUndone(); current = null; render();
+  setMsg('<span class="ok">Папка готова. Нажмите Пробел и прочитайте фразу.</span>');
+}
+
+async function startRec() {
+  if (recording) return;
+  try {
+    if (!stream) stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  } catch (e) { setMsg('<span class="bad">Нет доступа к микрофону: ' + e.message + '</span>'); return; }
+  if (!ctx) {
+    try { ctx = new AudioContext({ sampleRate: SR }); } catch (e) { ctx = new AudioContext(); }
+    const src = ctx.createMediaStreamSource(stream);
+    proc = ctx.createScriptProcessor(4096, 1, 1);
+    proc.onaudioprocess = e => {
+      const d = e.inputBuffer.getChannelData(0);
+      let pk = 0; for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > pk) pk = a; }
+      $('level').style.width = Math.min(100, pk * 110) + '%';
+      $('level').style.background = pk > 0.97 ? 'var(--bad)' : 'var(--ac)';
+      if (recording) chunks.push(new Float32Array(d));
+    };
+    src.connect(proc); proc.connect(ctx.destination);
+  }
+  if (ctx.state === 'suspended') await ctx.resume();
+  chunks = []; current = null; stopPreview(); recording = true;
+  $('rec').textContent = '■ Стоп (Пробел)'; $('rec').className = 'rec';
+  setMsg('Идёт запись… читайте фразу. Небольшая пауза до и после — нормально, лишнее обрежется.');
+  render();
+}
+function stopRec() {
+  if (!recording) return;
+  recording = false;
+  $('rec').textContent = '● Запись (Пробел)'; $('rec').className = 'main';
+  let n = chunks.reduce((a, c) => a + c.length, 0), all = new Float32Array(n), o = 0;
+  for (const c of chunks) { all.set(c, o); o += c.length; }
+  chunks = [];
+  const trimmed = trimSilence(all, ctx.sampleRate, 0.2);
+  const a = analyze(trimmed, ctx.sampleRate, all), w = verdict(a);
+  current = trimmed.length ? { f32: trimmed, sr: ctx.sampleRate, a } : null;
+  let html = 'Длительность: <b>' + a.dur.toFixed(1) + ' с</b> · пик ' + a.peak.toFixed(2) + ' · шум ' + a.noiseDb.toFixed(0) + ' дБ · SNR ' + a.snrDb.toFixed(0) + ' дБ<br>';
+  html += w.length ? w.map(x => '<span class="' + x[0] + '">• ' + x[1] + '</span>').join('<br>') : '<span class="ok">Качество хорошее. Enter — сохранить, R — перезаписать.</span>';
+  setMsg(html); render();
+}
+function stopPreview() { if (previewSrc) { try { previewSrc.stop(); } catch (e) {} previewSrc = null; } }
+function play() {
+  if (!current) return; stopPreview();
+  const ac = ctx || new AudioContext(), b = ac.createBuffer(1, current.f32.length, current.sr);
+  b.copyToChannel(current.f32, 0); previewSrc = ac.createBufferSource(); previewSrc.buffer = b;
+  previewSrc.connect(ac.destination); previewSrc.start();
+}
+async function save() {
+  if (!current || !dir) return;
+  const text = sentences[idx]; let id = idOfText(text) || nextId();
+  try {
+    await writeFile(wavsDir, id + '.wav', encodeWav(current.f32, current.sr));
+    meta[id] = text; durs[id] = current.a.dur;
+    await writeFile(dir, 'metadata.csv', buildMeta(meta));
+    await writeFile(dir, 'stats.json', JSON.stringify({ sample_rate: current.sr, durs }));
+    if (dir.files) unsaved++;
+  } catch (e) { setMsg('<span class="bad">Ошибка записи в папку: ' + e.message + '</span>'); return; }
+  current = null;
+  const nx = sentences.findIndex((s, i) => i > idx && !idOfText(s));
+  idx = nx >= 0 ? nx : Math.min(idx + 1, sentences.length - 1);
+  setMsg('<span class="ok">Сохранено ' + id + '.wav</span>'); render();
+}
+function go(d) { if (recording) return; const n = idx + d; if (n < 0 || n >= sentences.length) return; idx = n; current = null; stopPreview(); setMsg(''); render(); }
+
+async function applyList() {
+  const list = $('list').value.split(/\r?\n/).map(norm).filter(Boolean);
+  const seen = new Set(); sentences = list.filter(s => !seen.has(s) && seen.add(s));
+  for (const k in meta) if (!sentences.includes(meta[k])) sentences.push(meta[k]);
+  if (dir) await writeFile(dir, 'sentences.txt', sentences.join('\n') + '\n');
+  gotoFirstUndone(); current = null; render(); setMsg('<span class="ok">Список обновлён.</span>');
+}
+
+
+// ---- режим без папки: файлы в памяти + ZIP ----
+const IDB={db:null,
+  async open(){ if(this.db) return this.db; this.db=await new Promise((ok,no)=>{const r=indexedDB.open('ttsrec',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}); return this.db; },
+  async put(k,v){ const db=await this.open(); await new Promise((ok,no)=>{const t=db.transaction('f','readwrite');t.objectStore('f').put(v,k);t.oncomplete=ok;t.onerror=()=>no(t.error);}); },
+  async all(){ const db=await this.open(); return await new Promise((ok,no)=>{const out=[];const c=db.transaction('f').objectStore('f').openCursor();c.onsuccess=()=>{const r=c.result;if(r){out.push([r.key,r.value]);r.continue();}else ok(out)};c.onerror=()=>no(c.error);}); },
+  async clear(){ const db=await this.open(); await new Promise((ok,no)=>{const t=db.transaction('f','readwrite');t.objectStore('f').clear();t.oncomplete=ok;t.onerror=()=>no(t.error);}); }
+};
+function memDir(name, prefix){
+  prefix = prefix || '';
+  const files=new Map(), dirs=new Map();
+  return { name, files, dirs, kind:'directory',
+    async getDirectoryHandle(n,o){ if(!dirs.has(n)){ if(!(o&&o.create)) throw new DOMException('нет','NotFoundError'); dirs.set(n,memDir(n, prefix+n+'/')); } return dirs.get(n); },
+    async getFileHandle(n,o){ if(!files.has(n)){ if(!(o&&o.create)) throw new DOMException('нет','NotFoundError'); files.set(n,new Blob([])); }
+      return { getFile: async()=>files.get(n), createWritable: async()=>{ let parts=[]; return { write: async d=>{parts.push(d)}, close: async()=>{const b=new Blob(parts); files.set(n,b); try{await IDB.put(prefix+n,b);}catch(e){setMsg('<span class="bad">Не удалось сохранить в память телефона: '+e.message+'</span>');}} }; } }; },
+    async queryPermission(){return 'granted'}, async requestPermission(){return 'granted'} };
+}
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+async function collect(d,prefix,out){ for(const [n,b] of d.files) out.push([prefix+n,new Uint8Array(await b.arrayBuffer())]); for(const [n,sd] of d.dirs) await collect(sd,prefix+n+'/',out); }
+async function downloadZip(){
+  if(!dir||!dir.files) return;
+  const items=[]; await collect(dir,'tts_dataset/',items);
+  const enc=new TextEncoder(), parts=[], central=[]; let off=0;
+  for(const [name,data] of items){
+    const nm=enc.encode(name), crc=crc32(data), h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,nm.length,true);
+    parts.push(h.buffer,nm,data);
+    const c=new DataView(new ArrayBuffer(46));
+    c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+    central.push(c.buffer,nm); off+=30+nm.length+data.length;
+  }
+  let csize=0; for(const p of central) csize+=p.byteLength;
+  const e=new DataView(new ArrayBuffer(22)); e.setUint32(0,0x06054b50,true);e.setUint16(8,items.length,true);e.setUint16(10,items.length,true);e.setUint32(12,csize,true);e.setUint32(16,off,true);
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([...parts,...central,e.buffer],{type:'application/zip'}));
+  a.download='tts_dataset_'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')+'.zip'; a.click();
+  unsaved=0;
+}
+let unsaved=0;
+async function useMemory(){
+  dir=memDir('tts_dataset');
+  try { for (const [k,b] of await IDB.all()) { const parts=k.split('/'); let d=dir; for (const p of parts.slice(0,-1)) d=await d.getDirectoryHandle(p,{create:true}); d.files.set(parts[parts.length-1], b); } } catch(e) {}
+  try { await pickFolderInner(); } catch(e){ setMsg('<span class="bad">Ошибка: '+e.message+'</span>'); return; }
+  $('folderName').textContent='записи сохраняются в памяти телефона; раз в день нажимайте «Скачать ZIP» и отправляйте архив на компьютер';
+  $('zip').style.display=''; $('clr').style.display=''; $('pick').style.display='none'; $('mem').style.display='none';
+}
+
+$('mem').onclick=useMemory; $('zip').onclick=downloadZip;
+$('clr').onclick=async()=>{ if(!confirm('Точно удалить все записи с телефона? Сделайте это только после того, как ZIP перенесён на компьютер.')) return; await IDB.clear(); location.reload(); };
+// телефон: сразу режим памяти
+if (!window.showDirectoryPicker) { $('pick').style.display='none'; $('mem').textContent='Начать запись'; }
+useMemory();
+
+$('pick').onclick = pickFolder;
+$('rec').onclick = () => recording ? stopRec() : startRec();
+$('play').onclick = play; $('save').onclick = save;
+$('prev').onclick = () => go(-1); $('next').onclick = () => go(1);
+$('applyList').onclick = applyList;
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'TEXTAREA') return;
+  if (e.code === 'Space') { e.preventDefault(); if (!$('rec').disabled) $('rec').click(); }
+  else if (e.key === 'Enter') { e.preventDefault(); if (!recording) save(); }
+  else if (e.key === 'r' || e.key === 'R' || e.key === 'к' || e.key === 'К') { if (!recording && dir) { current = null; startRec(); } }
+  else if (e.key === 'p' || e.key === 'P' || e.key === 'з' || e.key === 'З') play();
+  else if (e.key === 'ArrowLeft') go(-1);
+  else if (e.key === 'ArrowRight') go(1);
+});
+$('list').value = STARTER;
+</script>
+</body>
+</html>
