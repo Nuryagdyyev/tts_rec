@@ -43,7 +43,7 @@
       <button class="main" id="pick">1. Выбрать папку для датасета</button>
       <button id="mem">или: записывать без папки (скачать ZIP)</button>
       <button id="zip" class="main" style="display:none">⬇ Скачать датасет (ZIP)</button>
-      <button id="clr" style="display:none">Очистить память телефона (только после переноса ZIP!)</button>
+      <button id="clr" style="display:none">Очистить аудио (после переноса ZIP; прогресс сохранится)</button>
       <span id="folderName" class="sub" style="margin:0">папка не выбрана</span>
     </div>
     <div class="sub" style="margin:10px 0 0">Откройте в Chrome или Edge. Тихая комната, один и тот же микрофон и одно расстояние до него (~15 см) на всех сессиях.</div>
@@ -71,6 +71,10 @@
       <button id="play" disabled>▶ Прослушать (P)</button>
       <button id="save" class="main" disabled>Сохранить и дальше (Enter)</button>
       <button id="next" disabled>Пропустить →</button>
+    </div>
+    <div class="row" style="justify-content:center;margin-top:8px">
+      <input id="jumpN" type="number" inputmode="numeric" min="1" placeholder="№ фразы" style="width:120px;min-height:44px;font-size:18px;border-radius:10px;border:1px solid #33424c;background:#0f1519;color:#e8eef2;padding:0 10px">
+      <button id="jump">Перейти к фразе</button>
     </div>
     <div class="keys" style="margin-top:12px;text-align:center">
       <kbd>Пробел</kbd> старт/стоп · <kbd>Enter</kbd> сохранить и дальше · <kbd>R</kbd> перезаписать · <kbd>P</kbd> прослушать · <kbd>←</kbd><kbd>→</kbd> навигация
@@ -1745,7 +1749,8 @@ async function useMemory(){
 }
 
 $('mem').onclick=useMemory; $('zip').onclick=downloadZip;
-$('clr').onclick=async()=>{ if(!confirm('Точно удалить все записи с телефона? Сделайте это только после того, как ZIP перенесён на компьютер.')) return; await IDB.clear(); location.reload(); };
+$('clr').onclick=async()=>{ if(!confirm('Удалить аудио с телефона? Делайте это только после переноса ZIP на компьютер. Список фраз и отметки «записано» сохранятся.')) return;
+  const keep=(await IDB.all()).filter(([k])=>!k.startsWith('wavs/')); await IDB.clear(); for(const [k,v] of keep) await IDB.put(k,v); location.reload(); };
 // телефон: сразу режим памяти
 if (!window.showDirectoryPicker) { $('pick').style.display='none'; $('mem').textContent='Начать запись'; }
 useMemory();
@@ -1754,6 +1759,7 @@ $('pick').onclick = pickFolder;
 $('rec').onclick = () => recording ? stopRec() : startRec();
 $('play').onclick = play; $('save').onclick = save;
 $('prev').onclick = () => go(-1); $('next').onclick = () => go(1);
+$('jump').onclick = () => { if (recording) return; const n = parseInt($('jumpN').value, 10); if (!n || n < 1 || n > sentences.length) { setMsg('<span class="bad">Введите номер от 1 до ' + sentences.length + '</span>'); return; } idx = n - 1; current = null; stopPreview(); setMsg(''); render(); };
 $('applyList').onclick = applyList;
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'TEXTAREA') return;
